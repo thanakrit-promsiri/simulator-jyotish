@@ -1,0 +1,4168 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>แผนที่ดาวดาราศาสตร์ &amp; ชโยติษ (Sky Map + Jyotish Engine)</title>
+  <script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #090c12;
+      --panel: #161b22;
+      --panel-alt: #0d1117;
+      --border: #30363d;
+      --text: #d0d7de;
+      --text-strong: #f0f6fc;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --gold: #f2cc60;
+      --danger: #ff7b72;
+      --success: #3fb950;
+      --purple: #d2a8ff;
+      --sky-top: #0e1726;
+      --sky-bottom: #06090f;
+      --glow: rgba(31, 111, 235, 0.16);
+    }
+
+    body.night-vision {
+      --bg: #050000;
+      --panel: #120303;
+      --panel-alt: #090101;
+      --border: #4a1212;
+      --text: #d9534f;
+      --text-strong: #ff6b66;
+      --muted: #8c2d2d;
+      --accent: #ff453a;
+      --gold: #ff6961;
+      --danger: #ff3b30;
+      --success: #cc443b;
+      --purple: #d64545;
+      --sky-top: #180303;
+      --sky-bottom: #050000;
+      --glow: rgba(255, 59, 48, 0.18);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      margin: 0;
+      padding: 16px;
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--text-strong);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-group .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 11px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+    }
+
+    .badge.ok { border-color: var(--success); color: var(--success); }
+    .badge.warn { border-color: var(--gold); color: var(--gold); }
+
+    .controls-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+    }
+
+    .control-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+
+    input, select, button {
+      background: var(--panel-alt);
+      color: var(--text-strong);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus {
+      outline: 1px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover { border-color: var(--accent); }
+
+    button.primary {
+      background: var(--accent);
+      color: #090c12;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    body.night-vision button.primary { color: #050000; }
+
+    body.night-vision .p-pill,
+    body.night-vision .ephem-table td span[style*="color"] {
+      color: var(--text-strong) !important;
+      border-color: var(--border) !important;
+    }
+
+    button.active {
+      background: rgba(88, 166, 255, 0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .divider {
+      width: 1px;
+      height: 20px;
+      background: var(--border);
+    }
+
+    /* Dual Dials Pair Layout (Sky Map + Thai Chakra Dial side-by-side) */
+    .dials-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(320px, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .dials-pair.has-expanded {
+      grid-template-columns: 1fr;
+    }
+
+    .dials-pair .card.is-expanded {
+      order: -1;
+    }
+
+    .dials-pair .card.is-expanded canvas#skyCanvas,
+    .dials-pair .card.is-expanded canvas#skyNadirCanvas,
+    .dials-pair .card.is-expanded .chakra-svg-wrap {
+      max-width: min(920px, 85vh);
+    }
+
+    .app-shell.full-width-active {
+      max-width: 100%;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.15fr) 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .dials-pair,
+      .bottom-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-header h2 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--accent);
+    }
+
+    /* Sky Canvas */
+    .canvas-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    canvas#skyCanvas,
+    canvas#skyNadirCanvas {
+      width: 100%;
+      max-width: 580px;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      background: radial-gradient(circle at center, var(--sky-top) 0%, var(--sky-bottom) 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 32px var(--glow);
+      cursor: crosshair;
+      display: block;
+      touch-action: none;
+    }
+
+    .sky-duals {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 14px;
+      align-items: start;
+      justify-items: center;
+    }
+
+    .sky-duals.single-pane {
+      grid-template-columns: 1fr;
+    }
+
+    @media (max-width: 640px) {
+      .sky-duals {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sky-pane {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sky-pane-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gold);
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 10px;
+    }
+
+    .zoom-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .zoom-controls button {
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+
+    .zoom-pill {
+      min-width: 44px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-strong);
+      font-weight: 600;
+    }
+
+    .sky-tooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 999;
+      background: rgba(13, 17, 23, 0.96);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-strong);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      display: none;
+      max-width: 260px;
+    }
+
+    body.night-vision .sky-tooltip {
+      background: rgba(18, 3, 3, 0.96);
+    }
+
+    .layer-toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      font-size: 12px;
+    }
+
+    .layer-toggles label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      color: var(--muted);
+    }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      justify-content: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      width: 100%;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    /* Jyotish Right Column */
+    .jyotish-col {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .charts-and-meta {
+      display: grid;
+      grid-template-columns: minmax(280px, 390px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 720px) {
+      .charts-and-meta {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .segmented button {
+      border: none;
+      border-radius: 0;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #090c12;
+      font-weight: 600;
+    }
+
+    /* South Indian 4x4 Chart */
+    .south-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(4, minmax(76px, auto));
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      border-radius: 6px;
+      overflow: hidden;
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+    }
+
+    .si-cell {
+      border: 1px solid var(--border);
+      padding: 4px 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-height: 78px;
+      position: relative;
+    }
+
+    .si-cell.is-lagna {
+      box-shadow: inset 0 0 0 1px var(--gold);
+      background: rgba(242, 204, 96, 0.06);
+    }
+
+    .si-cell-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+
+    .si-cell-head .rashi-num {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .si-planets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+
+    .p-pill {
+      font-size: 10.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
+    .si-center {
+      grid-column: 2 / 4;
+      grid-row: 2 / 4;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 10px;
+      gap: 4px;
+      font-size: 11.5px;
+      background: var(--panel);
+    }
+
+    .si-center .chart-title {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    /* North Indian SVG */
+    .north-svg-wrap {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+    }
+
+    .north-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    /* Info & Yogataras side list */
+    .meta-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 4px 10px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .kv-grid .k { color: var(--muted); }
+    .kv-grid .v { color: var(--text-strong); text-align: right; font-variant-numeric: tabular-nums; }
+
+    .star-list {
+      max-height: 220px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+    }
+
+    .star-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 3px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .star-row:last-child { border-bottom: none; }
+    .above { color: var(--gold); }
+    .below { color: var(--muted); opacity: 0.65; }
+
+    /* Ephemeris Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table.ephem-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.ephem-table th,
+    table.ephem-table td {
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    table.ephem-table th {
+      color: var(--accent);
+      font-weight: 600;
+      background: var(--panel-alt);
+      position: sticky;
+      top: 0;
+    }
+
+    table.ephem-table tr:hover td {
+      background: rgba(88, 166, 255, 0.06);
+    }
+
+    .retro-tag {
+      color: var(--danger);
+      font-weight: 700;
+      margin-left: 3px;
+    }
+
+    /* Thai Chakra Dial (Rashi + Nakshatra + Navamsa) */
+    .chakra-svg-wrap {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+      overflow: hidden;
+      border-radius: 12px;
+      touch-action: none;
+    }
+
+    .chakra-svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 12px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+    }
+
+    .chakra-svg-wrap.light-dial svg {
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
+    .chakra-side {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 12.5px;
+    }
+
+    .navamsa-grid-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 8px;
+    }
+
+    .nav-card {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .nav-card.vargottama {
+      border-color: var(--gold);
+      background: rgba(242, 204, 96, 0.08);
+    }
+
+    .vargottama-pill {
+      font-size: 10px;
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      border-radius: 4px;
+      padding: 0 4px;
+      margin-left: 4px;
+    }
+
+    /* Bottom Moon Phase & Illumination Card */
+    .moon-layout {
+      display: grid;
+      grid-template-columns: 230px minmax(260px, 1.1fr) 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 1020px) {
+      .moon-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .moon-visual-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: radial-gradient(circle at center, #0e1624 0%, #05080d 100%);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+
+    body.night-vision .moon-visual-box {
+      background: radial-gradient(circle at center, #180303 0%, #050000 100%);
+    }
+
+    canvas#moonCanvas {
+      width: 190px;
+      height: 190px;
+      border-radius: 50%;
+      box-shadow: 0 0 28px rgba(230, 237, 243, 0.14);
+      display: block;
+    }
+
+    body.night-vision canvas#moonCanvas {
+      box-shadow: 0 0 24px rgba(255, 69, 58, 0.22);
+    }
+
+    .moon-stats-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .illum-meter {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .illum-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .illum-pct {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .illum-track {
+      height: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .illum-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #58a6ff 0%, #f2cc60 65%, #fff5cc 100%);
+      transition: width 0.2s ease;
+    }
+
+    body.night-vision .illum-fill {
+      background: linear-gradient(90deg, #6e1414 0%, #ff453a 100%);
+    }
+
+    .moon-cycle-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(110px, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .moon-cycle-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .phase-chip {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 6px;
+      text-align: center;
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--muted);
+    }
+
+    .phase-chip.is-current {
+      border-color: var(--gold);
+      background: rgba(242, 204, 96, 0.09);
+      color: var(--text-strong);
+      font-weight: 600;
+    }
+
+    .phase-chip .ico {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    /* Row 5: Heliocentric Solar System & Earth Aspect Lines */
+    .helio-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 580px) 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .helio-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    canvas#helioCanvas {
+      width: 100%;
+      max-width: 580px;
+      height: auto;
+      aspect-ratio: 1 / 1;
+      background: radial-gradient(circle at center, var(--sky-top) 0%, var(--sky-bottom) 100%);
+      border-radius: 50%;
+      box-shadow: 0 0 32px var(--glow);
+      cursor: crosshair;
+      display: block;
+      touch-action: none;
+    }
+
+    .aspect-pill {
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--gold);
+      color: var(--gold);
+      background: rgba(242, 204, 96, 0.08);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>✦ แผนที่ดาวดาราศาสตร์ &amp; ชโยติษ (Sky Map + Jyotish Engine)</h1>
+        <div class="subtitle">Single Source of Truth: ทรงกลมท้องฟ้าจริง (Azimuthal Equidistant) + จักรราศีชโยติษ (นวางค์ · นักษัตร) + แผนที่ระบบสุริยะ</div>
+      </div>
+      <div class="status-badges">
+        <span id="engineBadge" class="badge">กำลังโหลด Ephemeris...</span>
+        <span id="ayanamsaBadge" class="badge">Ayanamsa: --</span>
+        <span id="lstBadge" class="badge">LST: --</span>
+      </div>
+    </header>
+
+    <section class="controls-bar">
+      <div class="control-row">
+        <label>วัน-เวลาท้องถิ่น:
+          <input type="datetime-local" id="dtInput" step="60">
+        </label>
+        <label>Time Zone:
+          <select id="tzSelect">
+            <option value="7" selected>UTC+7 (กรุงเทพฯ / ICT)</option>
+            <option value="5.5">UTC+5:30 (อินเดีย / IST)</option>
+            <option value="0">UTC+0 (สากล / GMT)</option>
+            <option value="8">UTC+8 (สิงคโปร์ / CST)</option>
+            <option value="9">UTC+9 (โตเกียว / JST)</option>
+            <option value="-5">UTC-5 (นิวยอร์ก / EST)</option>
+            <option value="-8">UTC-8 (แอลเอ / PST)</option>
+          </select>
+        </label>
+        <div class="divider"></div>
+        <button id="nowBtn" class="primary">เวลาปัจจุบัน</button>
+        <button id="stepBackDay">-1 วัน</button>
+        <button id="stepBackHr">-1 ชม.</button>
+        <button id="playBtn">▶ เล่นเวลา</button>
+        <button id="stepFwdHr">+1 ชม.</button>
+        <button id="stepFwdDay">+1 วัน</button>
+        <label>ความเร็ว:
+          <select id="speedSelect">
+            <option value="60">1 นาที/วิ</option>
+            <option value="900" selected>15 นาที/วิ</option>
+            <option value="3600">1 ชม./วิ</option>
+            <option value="86400">1 วัน/วิ</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="control-row">
+        <label>เมืองอ้างอิง:
+          <select id="citySelect">
+            <option value="13.7563,100.5018,7" selected>กรุงเทพมหานคร (13.76°N, 100.50°E)</option>
+            <option value="17.59814778307848,101.72139578622956,7">★ บ้านเกิด จ.เลย (17.60°N, 101.72°E)</option>
+            <option value="18.7883,98.9853,7">เชียงใหม่ (18.79°N, 98.99°E)</option>
+            <option value="16.4419,102.8360,7">ขอนแก่น (16.44°N, 102.84°E)</option>
+            <option value="15.2287,104.8564,7">อุบลราชธานี (15.23°N, 104.86°E)</option>
+            <option value="7.8804,98.3923,7">ภูเก็ต (7.88°N, 98.39°E)</option>
+            <option value="7.0087,100.4747,7">หาดใหญ่ (7.01°N, 100.47°E)</option>
+            <option value="25.3176,82.9739,5.5">พาราณสี อินเดีย (25.32°N, 82.97°E)</option>
+            <option value="51.4779,-0.0015,0">กรีนิช อังกฤษ (51.48°N, 0.00°E)</option>
+            <option value="custom">-- กำหนดเอง --</option>
+          </select>
+        </label>
+        <label>Lat (°N):
+          <input type="number" id="latInput" value="13.7563" step="any" min="-89.9" max="89.9" style="width:94px;">
+        </label>
+        <label>Lon (°E):
+          <input type="number" id="lonInput" value="100.5018" step="any" min="-180" max="180" style="width:100px;">
+        </label>
+        <button id="homeLoeiBtn" title="ตั้งพิกัด 17.598148°N, 101.721396°E">🏠 บ้านเกิด จ.เลย</button>
+        <button id="geoBtn">📍 ตำแหน่งฉัน</button>
+        <div class="divider"></div>
+        <label>อายนางศะ (Ayanamsa):
+          <select id="ayanamsaSelect">
+            <option value="lahiri" selected>Lahiri (Chitrapaksha)</option>
+            <option value="raman">B.V. Raman</option>
+            <option value="kp">Krishnamurti (KP)</option>
+          </select>
+        </label>
+        <button id="nightBtn">🔴 โหมดกลางคืน</button>
+      </div>
+    </section>
+
+    <!-- Row 1: Side-by-side Dials (Astronomical Sky Map + Thai Chakra Dial) -->
+    <main class="dials-pair" id="dialsPair">
+      <!-- Left Dial: Astronomical Sky View (2 Sides: Zenith + Nadir) -->
+      <section class="card" id="skyCard">
+        <div class="card-header">
+          <h2>แผนที่ท้องฟ้าจริง 2 ด้าน (ซีกบน Zenith · ซีกล่าง Nadir)</h2>
+          <div class="header-actions">
+            <span id="skyTimeLabel" style="font-size:11.5px; color:var(--muted);">--</span>
+            <div class="segmented" role="group" aria-label="Sky Hemisphere Mode">
+              <button id="btnSkyBoth" class="active">2 ด้านคู่กัน</button>
+              <button id="btnSkyZenith">ซีกบน (Zenith)</button>
+              <button id="btnSkyNadir">ซีกล่าง (Nadir)</button>
+            </div>
+            <div class="zoom-controls" title="หมุนลูกกลิ้งเมาส์เพื่อซูม / ลากเพื่อเลื่อน">
+              <button id="btnSkyZoomOut" title="ซูมออก">🔍 −</button>
+              <span id="skyZoomLabel" class="zoom-pill">1.0×</span>
+              <button id="btnSkyZoomIn" title="ซูมเข้า">🔍 +</button>
+              <button id="btnSkyResetView" title="รีเซ็ตมุมมอง (1.0×)">↺ รีเซ็ต</button>
+            </div>
+            <button id="btnExpandSky" title="ขยาย/ย่อแผนที่ท้องฟ้าเต็มความกว้างหน้าจอ">⛶ ขยายเต็มจอ</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <div class="sky-duals" id="skyDualsGrid">
+            <div class="sky-pane" id="skyZenithPane">
+              <div class="sky-pane-title">ซีกบน · เหนือขอบฟ้า (Zenith Up · E ซ้าย · W ขวา)</div>
+              <canvas id="skyCanvas" width="840" height="840"></canvas>
+            </div>
+            <div class="sky-pane" id="skyNadirPane">
+              <div class="sky-pane-title">ซีกล่าง · ใต้ขอบฟ้า (Nadir Down · E ซ้าย · W ขวา)</div>
+              <canvas id="skyNadirCanvas" width="840" height="840"></canvas>
+            </div>
+          </div>
+
+          <div class="layer-toggles">
+            <label><input type="checkbox" id="chkEcliptic" checked> เส้นสุริยมรรค (Ecliptic)</label>
+            <label><input type="checkbox" id="chkLunarPath" checked> เส้นจันทรมรรค (Lunar Orbit)</label>
+            <label><input type="checkbox" id="chkDiurnalPaths"> ทางเดินรายวัน ☉/☽</label>
+            <label><input type="checkbox" id="chkConstellations" checked> เส้นกลุ่มดาวสากล</label>
+            <label><input type="checkbox" id="chkYogataras" checked> โยคดารา 27 นักษัตร</label>
+            <label><input type="checkbox" id="chkStarLabels" checked> ชื่อดาวฤกษ์</label>
+            <label><input type="checkbox" id="chkRashiLabels" checked> 12 ราศีบนสุริยมรรค</label>
+            <label><input type="checkbox" id="chkBelowHorizon"> แสดงดาวฝั่งตรงข้ามขอบฟ้า (จาง)</label>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><span class="dot" style="background:#f2cc60;"></span> สุริยมรรค / ลัคนา·อัสตลัคน์</span>
+            <span class="legend-item"><span class="dot" style="background:#39c5cf;"></span> มัธยลัคน์ (MC) / ปาตาลลัคน์ (IC)</span>
+            <span class="legend-item"><span class="dot" style="background:#d2a8ff;"></span> จันทรมรรค (±5.1°, ตัดที่ราหู-เกตุ)</span>
+            <span class="legend-item"><span class="dot" style="background:#58a6ff;"></span> เส้นศูนย์สูตรฟ้า / กลุ่มดาว</span>
+            <span class="legend-item"><span class="dot" style="background:#ff7b72;"></span> โยคดารา (27 นักษัตร)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Dial: Thai Astrological Dial (Rashi + Navamsa 108 + Nakshatra 27) -->
+      <section class="card" id="chakraCard">
+        <div class="card-header">
+          <h2>หน้าปัดจักรราศี (ราศี · นวางค์ 108 · นักษัตร 27)</h2>
+          <div class="header-actions">
+            <div class="zoom-controls" title="หมุนลูกกลิ้งเมาส์เพื่อซูม / ลากเพื่อเลื่อน">
+              <button id="btnChakraZoomOut" title="ซูมออก">🔍 −</button>
+              <span id="chakraZoomLabel" class="zoom-pill">1.0×</span>
+              <button id="btnChakraZoomIn" title="ซูมเข้า">🔍 +</button>
+              <button id="btnChakraResetView" title="รีเซ็ตมุมมอง (1.0×)">↺ รีเซ็ต</button>
+            </div>
+            <button id="btnChakraTheme">☀️ ธีมสว่าง (แบบปฏิทิน)</button>
+            <button id="btnExpandChakra" title="ขยาย/ย่อหน้าปัดจักรราศีเต็มความกว้างหน้าจอ">⛶ ขยายเต็มจอ</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <div id="chakraDialWrap" class="chakra-svg-wrap"></div>
+
+          <div class="layer-toggles">
+            <label><input type="checkbox" id="chkChakraPlanets" checked> แสดงหมุดองศาดาวรอบวงนอก</label>
+            <label><input type="checkbox" id="chkChakraInner" checked> แสดงดาวในวงใน 12 ราศี</label>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><span class="dot" style="background:#f2cc60;"></span> วงนอก: 12 ราศี (ทวนเข็มจากเมษ 12 น.)</span>
+            <span class="legend-item"><span class="dot" style="background:#58a6ff;"></span> วงกลาง: 108 นวางค์ (เลข 1–12)</span>
+            <span class="legend-item"><span class="dot" style="background:#3fb950;"></span> ขอบเขียว: วรโคตม</span>
+            <span class="legend-item"><span class="dot" style="background:#e6edf3;"></span> วงใน: 27 นักษัตร</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Row 2: Ephemeris Table (Full Width) -->
+    <section class="card">
+      <div class="card-header">
+        <h2>ตารางพิกัดดาวเคราะห์ ลัคนา และนักษัตร (Single Source of Truth)</h2>
+        <span id="ayanamsaDetailLabel" style="font-size:11.5px; color:var(--muted);">--</span>
+      </div>
+      <div class="table-wrap">
+        <table class="ephem-table">
+          <thead>
+            <tr>
+              <th>ดาว / จุด</th>
+              <th>สายนะ (Tropical)</th>
+              <th>นิรายนะ (Sidereal)</th>
+              <th>ราศี (Rashi)</th>
+              <th>นักษัตร (Nakshatra)</th>
+              <th>บาท</th>
+              <th>นวางค์ (Navamsa D-9)</th>
+              <th>มุมเงย / ทิศ (Alt / Az)</th>
+            </tr>
+          </thead>
+          <tbody id="ephemTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Row 3: Jyotish Kundali + Navamsa D-9 Summary -->
+    <section class="bottom-grid">
+      <div class="card">
+        <div class="card-header">
+          <h2>ผังดวงชะตานิรายนะ (Jyotish Kundali)</h2>
+          <div class="segmented" role="group" aria-label="Chart Style">
+            <button id="btnSouthChart" class="active">อินเดียใต้ (South)</button>
+            <button id="btnNorthChart">อินเดียเหนือ (North)</button>
+          </div>
+        </div>
+
+        <div class="charts-and-meta">
+          <div id="chartContainer"></div>
+
+          <div class="meta-box">
+            <div class="kv-grid" id="astroMetaBox"></div>
+            <div style="font-size:12px; color:var(--accent); font-weight:600;">
+              สถานะโยคดารา 27 นักษัตรบนท้องฟ้า (Alt &gt; 0° สว่าง)
+            </div>
+            <div class="star-list" id="starList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>สรุปตำแหน่งนวางค์จักร (D-9 Navamsa)</h2>
+          <span style="font-size:11.5px; color:var(--muted);">ชี้เมาส์บนหน้าปัดเพื่อดูรายละเอียด</span>
+        </div>
+        <div class="chakra-side">
+          <div class="navamsa-grid-list" id="navamsaSummaryList"></div>
+          <div class="kv-grid">
+            <span class="k">วงนอกสุด (12 ช่อง):</span><span class="v">ราศี (เมษ–มีน) + สเกล 1° / 5° / 10°</span>
+            <span class="k">วงกลาง (108 ช่อง):</span><span class="v">นวางค์ (3°20'/ช่อง) แสดงเลขราศีนวางค์ 1–12</span>
+            <span class="k">วงใน (27 ช่อง):</span><span class="v">นักษัตร (13°20'/ช่อง = 4 นวางค์)</span>
+            <span class="k">วงจักรกลาง:</span><span class="v">ผัง 12 ราศี + ตำแหน่งดาวและลัคนา</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 4: Moon Illumination & Realistic Lunar Phase Visual -->
+    <section class="card" id="moonCard">
+      <div class="card-header">
+        <h2>ความสว่างและภาพดวงจันทร์ (Moon Illumination &amp; Lunar Phase)</h2>
+        <div class="header-actions">
+          <label style="font-size:12px; color:var(--muted); display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkMoonSkyTilt" checked> เอียงตามมุมท้องฟ้าจริง
+          </label>
+        </div>
+      </div>
+
+      <div class="moon-layout">
+        <div class="moon-visual-box">
+          <canvas id="moonCanvas" width="240" height="240"></canvas>
+          <div id="moonVisualCaption" style="font-size:12.5px; font-weight:600; color:var(--gold); text-align:center;">--</div>
+          <div id="moonThaiTithi" style="font-size:11.5px; color:var(--muted); text-align:center;">--</div>
+        </div>
+
+        <div class="moon-stats-col">
+          <div class="illum-meter">
+            <div class="illum-header">
+              <span style="color:var(--accent); font-weight:600;">ความสว่างพื้นผิวดวงจันทร์ (Illumination)</span>
+              <span id="moonIllumPct" class="illum-pct">--%</span>
+            </div>
+            <div class="illum-track">
+              <div id="moonIllumFill" class="illum-fill" style="width:0%;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+              <span id="moonMagText">โชติมาตร (Mag): --</span>
+              <span id="moonPhaseAngleText">มุมเฟส: --°</span>
+            </div>
+          </div>
+
+          <div class="kv-grid" id="moonMetaGrid"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:12px; color:var(--accent); font-weight:600;">
+            วัฏจักรดิถีจันทรคติ 8 ระยะ (29.53 วัน)
+          </div>
+          <div class="moon-cycle-grid" id="moonCycleGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 5: Heliocentric Map (Sun-Centered) + Earth Aspect Lines -->
+    <section class="card" id="helioCard">
+      <div class="card-header">
+        <h2>แผนที่ระบบสุริยะ (พระอาทิตย์เป็นศูนย์กลาง &amp; เส้นมุมจากโลกถึงดาว 5 ดวง + อาทิตย์/จันทร์)</h2>
+        <div class="header-actions">
+          <span id="helioEarthLabel" style="font-size:11.5px; color:var(--muted);">--</span>
+          <div class="zoom-controls" title="หมุนลูกกลิ้งเมาส์เพื่อซูม / ลากเพื่อเลื่อน">
+            <button id="btnHelioZoomOut" title="ซูมออก">🔍 −</button>
+            <span id="helioZoomLabel" class="zoom-pill">1.0×</span>
+            <button id="btnHelioZoomIn" title="ซูมเข้า">🔍 +</button>
+            <button id="btnHelioResetView" title="รีเซ็ตมุมมอง (1.0×)">↺ รีเซ็ต</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="helio-layout">
+        <div class="canvas-wrap">
+          <canvas id="helioCanvas" width="840" height="840"></canvas>
+
+          <div class="layer-toggles">
+            <label><input type="checkbox" id="chkHelioLines" checked> เส้นมุมจากโลก (Earth → 5 ดาว + ☉/☽)</label>
+            <label><input type="checkbox" id="chkHelioAngles" checked> แสดงค่ามุมห่างจากอาทิตย์ (°)</label>
+            <label><input type="checkbox" id="chkHelioZodiac" checked> วง 12 ราศีนิรายนะรอบนอก</label>
+          </div>
+
+          <div class="legend-bar">
+            <span class="legend-item"><span class="dot" style="background:#ffbe3d;"></span> ศูนย์กลาง: พระอาทิตย์ (☉)</span>
+            <span class="legend-item"><span class="dot" style="background:#2ea043;"></span> โลก (🌍) + วงโคจรจันทร์ (☽)</span>
+            <span class="legend-item"><span class="dot" style="background:#58a6ff;"></span> เส้นวงโคจร 6 ดาวเคราะห์</span>
+            <span class="legend-item"><span class="dot" style="background:#f2cc60;"></span> เส้นมุมสัมพันธ์จากโลก</span>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="font-size:12.5px; color:var(--accent); font-weight:600;">
+            มุมสัมพันธ์จากโลกไปยังดาวเคราะห์ทั้ง 5 ดวง, ดวงอาทิตย์ และดวงจันทร์
+          </div>
+          <div class="table-wrap">
+            <table class="ephem-table">
+              <thead>
+                <tr>
+                  <th>ดาว / จุด</th>
+                  <th>มุมห่างจาก ☉ (มองจากโลก)</th>
+                  <th>เกณฑ์มุม (Aspect)</th>
+                  <th>พิกัดจาก ☉ (Helio นิรายนะ)</th>
+                  <th>ระยะจาก ☉ / โลก (AU)</th>
+                </tr>
+              </thead>
+              <tbody id="helioTableBody"></tbody>
+            </table>
+          </div>
+          <div class="kv-grid" id="helioEarthMeta"></div>
+          <div style="font-size:11.5px; color:var(--muted);">
+            * ระยะรัศมีวงโคจรปรับมาตราส่วนแบบกำลัง (r<sup>0.42</sup>) และขยายวงโคจรดวงจันทร์รอบโลกเพื่อให้เห็นตำแหน่งและมุมทั้ง 5 ดวง + อาทิตย์ + จันทร์ได้พร้อมกัน (ทิศองศาทุกเส้นตรงตามจริง)
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="skyTooltip" class="sky-tooltip"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      // =========================================================================
+      // 1. CONSTANTS & DATABASES (27 Nakshatras, Rashis, Yogataras, Constellations)
+      // =========================================================================
+      const DEG2RAD = Math.PI / 180;
+      const RAD2DEG = 180 / Math.PI;
+
+      const RASHIS = [
+        { idx: 0, th: "เมษ", en: "Mesha (Aries)", abbr: "เมษ" },
+        { idx: 1, th: "พฤษภ", en: "Vrishabha (Taurus)", abbr: "พฤษภ" },
+        { idx: 2, th: "เมถุน", en: "Mithuna (Gemini)", abbr: "เมถุน" },
+        { idx: 3, th: "กรกฎ", en: "Karka (Cancer)", abbr: "กรกฎ" },
+        { idx: 4, th: "สิงห์", en: "Simha (Leo)", abbr: "สิงห์" },
+        { idx: 5, th: "กันย์", en: "Kanya (Virgo)", abbr: "กันย์" },
+        { idx: 6, th: "ตุลย์", en: "Tula (Libra)", abbr: "ตุลย์" },
+        { idx: 7, th: "พิจิก", en: "Vrishchika (Scorpius)", abbr: "พิจิก" },
+        { idx: 8, th: "ธนู", en: "Dhanu (Sagittarius)", abbr: "ธนู" },
+        { idx: 9, th: "มังกร", en: "Makara (Capricornus)", abbr: "มังกร" },
+        { idx: 10, th: "กุมภ์", en: "Kumbha (Aquarius)", abbr: "กุมภ์" },
+        { idx: 11, th: "มีน", en: "Meena (Pisces)", abbr: "มีน" }
+      ];
+
+      const NAKSHATRAS = [
+        { num: 1, th: "อัศวินี", en: "Ashwini", lord: "เกตุ" },
+        { num: 2, th: "ภรณี", en: "Bharani", lord: "ศุกร์" },
+        { num: 3, th: "กฤตติกา", en: "Krittika", lord: "อาทิตย์" },
+        { num: 4, th: "โรหิณี", en: "Rohini", lord: "จันทร์" },
+        { num: 5, th: "มฤคศิระ", en: "Mrigashirsha", lord: "อังคาร" },
+        { num: 6, th: "อารทรา", en: "Ardra", lord: "ราหู" },
+        { num: 7, th: "ปุนัพสุ", en: "Punarvasu", lord: "พฤหัส" },
+        { num: 8, th: "ปุษยะ", en: "Pushya", lord: "เสาร์" },
+        { num: 9, th: "อาศเลษา", en: "Ashlesha", lord: "พุธ" },
+        { num: 10, th: "มฆา", en: "Magha", lord: "เกตุ" },
+        { num: 11, th: "ปุรพผลคุนี", en: "Purva Phalguni", lord: "ศุกร์" },
+        { num: 12, th: "อุตรผลคุนี", en: "Uttara Phalguni", lord: "อาทิตย์" },
+        { num: 13, th: "หัสตะ", en: "Hasta", lord: "จันทร์" },
+        { num: 14, th: "จิตรา", en: "Chitra", lord: "อังคาร" },
+        { num: 15, th: "สวาติ", en: "Swati", lord: "ราหู" },
+        { num: 16, th: "วิสาขา", en: "Vishakha", lord: "พฤหัส" },
+        { num: 17, th: "อนุราธา", en: "Anuradha", lord: "เสาร์" },
+        { num: 18, th: "เชษฐา", en: "Jyeshtha", lord: "พุธ" },
+        { num: 19, th: "มูละ", en: "Mula", lord: "เกตุ" },
+        { num: 20, th: "ปุรพษาฒ", en: "Purva Ashadha", lord: "ศุกร์" },
+        { num: 21, th: "อุตราษาฒ", en: "Uttara Ashadha", lord: "อาทิตย์" },
+        { num: 22, th: "ศรวณะ", en: "Shravana", lord: "จันทร์" },
+        { num: 23, th: "ธนิษฐา", en: "Dhanishta", lord: "อังคาร" },
+        { num: 24, th: "ศตภิษัช", en: "Shatabhisha", lord: "ราหู" },
+        { num: 25, th: "ปุรพภัทรบท", en: "Purva Bhadrapada", lord: "พฤหัส" },
+        { num: 26, th: "อุตรภัทรบท", en: "Uttara Bhadrapada", lord: "เสาร์" },
+        { num: 27, th: "เรวดี", en: "Revati", lord: "พุธ" }
+      ];
+
+      // ครบทั้ง 27 โยคดารา (Yogataras) + ดาวฤกษ์อ้างอิงเด่น (พิกัด J2000: RA deg, Dec deg, Mag, IAU)
+      const YOGATARAS = [
+        { nakNum: 1, name: "อัศวินี", iau: "Sheratan (β Ari)", ra: 28.660, dec: 20.808, mag: 2.64 },
+        { nakNum: 2, name: "ภรณี", iau: "Bharani (41 Ari)", ra: 43.380, dec: 27.261, mag: 3.63 },
+        { nakNum: 3, name: "กฤตติกา", iau: "Alcyone (η Tau)", ra: 56.871, dec: 24.105, mag: 2.87 },
+        { nakNum: 4, name: "โรหิณี", iau: "Aldebaran (α Tau)", ra: 68.980, dec: 16.509, mag: 0.85 },
+        { nakNum: 5, name: "มฤคศิระ", iau: "Meissa (λ Ori)", ra: 83.784, dec: 9.934, mag: 3.39 },
+        { nakNum: 6, name: "อารทรา", iau: "Betelgeuse (α Ori)", ra: 88.793, dec: 7.407, mag: 0.42 },
+        { nakNum: 7, name: "ปุนัพสุ", iau: "Pollux (β Gem)", ra: 116.329, dec: 28.026, mag: 1.14 },
+        { nakNum: 8, name: "ปุษยะ", iau: "Asellus Australis (δ Cnc)", ra: 131.171, dec: 18.154, mag: 3.94 },
+        { nakNum: 9, name: "อาศเลษา", iau: "Ashlesha (ε Hya)", ra: 131.694, dec: 6.419, mag: 3.38 },
+        { nakNum: 10, name: "มฆา", iau: "Regulus (α Leo)", ra: 152.093, dec: 11.967, mag: 1.35 },
+        { nakNum: 11, name: "ปุรพผลคุนี", iau: "Zosma (δ Leo)", ra: 168.527, dec: 20.524, mag: 2.56 },
+        { nakNum: 12, name: "อุตรผลคุนี", iau: "Denebola (β Leo)", ra: 177.265, dec: 14.572, mag: 2.14 },
+        { nakNum: 13, name: "หัสตะ", iau: "Algorab (δ Crv)", ra: 187.466, dec: -16.515, mag: 2.95 },
+        { nakNum: 14, name: "จิตรา", iau: "Spica (α Vir)", ra: 201.298, dec: -11.161, mag: 0.97 },
+        { nakNum: 15, name: "สวาติ", iau: "Arcturus (α Boo)", ra: 213.915, dec: 19.182, mag: -0.05 },
+        { nakNum: 16, name: "วิสาขา", iau: "Zubenelgenubi (α² Lib)", ra: 222.720, dec: -16.042, mag: 2.75 },
+        { nakNum: 17, name: "อนุราธา", iau: "Dschubba (δ Sco)", ra: 240.083, dec: -22.622, mag: 2.32 },
+        { nakNum: 18, name: "เชษฐา", iau: "Antares (α Sco)", ra: 247.352, dec: -26.432, mag: 0.96 },
+        { nakNum: 19, name: "มูละ", iau: "Shaula (λ Sco)", ra: 263.402, dec: -37.104, mag: 1.63 },
+        { nakNum: 20, name: "ปุรพษาฒ", iau: "Kaus Media (δ Sgr)", ra: 275.249, dec: -29.828, mag: 2.70 },
+        { nakNum: 21, name: "อุตราษาฒ", iau: "Nunki (σ Sgr)", ra: 283.816, dec: -26.297, mag: 2.05 },
+        { nakNum: 22, name: "ศรวณะ", iau: "Altair (α Aql)", ra: 297.696, dec: 8.868, mag: 0.77 },
+        { nakNum: 23, name: "ธนิษฐา", iau: "Rotanev (β Del)", ra: 309.387, dec: 14.595, mag: 3.63 },
+        { nakNum: 24, name: "ศตภิษัช", iau: "Sadachbia (γ Aqr)", ra: 335.414, dec: -1.387, mag: 3.84 },
+        { nakNum: 25, name: "ปุรพภัทรบท", iau: "Markab (α Peg)", ra: 346.190, dec: 15.205, mag: 2.49 },
+        { nakNum: 26, name: "อุตรภัทรบท", iau: "Algenib (γ Peg)", ra: 3.309, dec: 15.184, mag: 2.84 },
+        { nakNum: 27, name: "เรวดี", iau: "Revati (ζ Psc)", ra: 18.437, dec: 7.577, mag: 5.21 }
+      ];
+
+      const BRIGHT_STARS = [
+        { name: "ซิริอุส (Sirius)", iau: "α CMa", ra: 101.287, dec: -16.716, mag: -1.46 },
+        { name: "คาโนปัส (Canopus)", iau: "α Car", ra: 95.988, dec: -52.696, mag: -0.74 },
+        { name: "เวกา (Vega)", iau: "α Lyr", ra: 279.235, dec: 38.784, mag: 0.03 },
+        { name: "คาเพลลา (Capella)", iau: "α Aur", ra: 79.172, dec: 45.998, mag: 0.08 },
+        { name: "ไรเจล (Rigel)", iau: "β Ori", ra: 78.634, dec: -8.202, mag: 0.13 },
+        { name: "โปรซิออน (Procyon)", iau: "α CMi", ra: 114.825, dec: 5.225, mag: 0.34 },
+        { name: "โฟมัลฮอต (Fomalhaut)", iau: "α PsA", ra: 344.413, dec: -29.622, mag: 1.16 },
+        { name: "เดเนบ (Deneb)", iau: "α Cyg", ra: 310.358, dec: 45.280, mag: 1.25 },
+        { name: "ดาวเหนือ (Polaris)", iau: "α UMi", ra: 37.954, dec: 89.264, mag: 1.98 }
+      ];
+
+      // Constellation Stick Figures: 12 Zodiac + Prominent Constellations (Orion, Ursa Major, Cassiopeia, Canis Major, Crux, Cygnus, Lyra)
+      // Each constellation has stars: [[raDeg, decDeg], ...] and lines: [[i, j], ...]
+      const CONSTELLATIONS = [
+        {
+          name: "Aries (แกะ)",
+          stars: [[28.66, 20.81], [31.79, 23.46], [27.87, 19.29], [43.38, 27.26]],
+          lines: [[2, 0], [0, 1], [1, 3]]
+        },
+        {
+          name: "Taurus (วัว)",
+          stars: [[68.98, 16.51], [67.15, 15.96], [65.73, 17.54], [64.95, 15.63], [67.17, 19.18], [81.57, 28.61], [84.41, 21.14], [56.87, 24.11]],
+          lines: [[0, 1], [1, 2], [2, 3], [2, 4], [4, 5], [0, 6], [4, 7]]
+        },
+        {
+          name: "Gemini (คนคู่)",
+          stars: [[113.65, 31.89], [116.33, 28.03], [111.43, 27.80], [106.03, 20.57], [99.43, 16.40], [109.52, 21.98], [101.32, 25.13], [95.74, 22.51]],
+          lines: [[0, 1], [0, 2], [2, 6], [6, 7], [2, 3], [3, 4], [1, 5]]
+        },
+        {
+          name: "Cancer (ปู)",
+          stars: [[131.17, 18.15], [130.82, 21.47], [134.62, 11.86], [124.13, 9.19], [133.20, 28.76]],
+          lines: [[4, 1], [1, 0], [0, 2], [0, 3]]
+        },
+        {
+          name: "Leo (สิงโต)",
+          stars: [[152.09, 11.97], [151.83, 16.76], [155.00, 19.84], [154.17, 23.42], [146.46, 23.77], [168.53, 20.52], [168.56, 15.43], [177.26, 14.57]],
+          lines: [[0, 1], [1, 2], [2, 3], [3, 4], [2, 5], [5, 7], [7, 6], [6, 0], [5, 6]]
+        },
+        {
+          name: "Virgo (หญิงสาว)",
+          stars: [[201.30, -11.16], [190.42, -1.45], [195.54, 10.96], [184.98, -0.67], [177.67, 1.76], [214.00, -10.27], [194.01, 3.40]],
+          lines: [[4, 3], [3, 1], [1, 6], [6, 2], [1, 0], [0, 5]]
+        },
+        {
+          name: "Libra (คันชั่ง)",
+          stars: [[222.72, -16.04], [229.25, -9.38], [233.88, -14.79], [226.02, -25.28]],
+          lines: [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]]
+        },
+        {
+          name: "Scorpius (แมงป่อง)",
+          stars: [[241.36, -19.81], [240.08, -22.62], [239.71, -26.11], [247.35, -26.43], [252.97, -34.29], [253.08, -38.05], [264.33, -43.00], [263.40, -37.10], [265.62, -39.03]],
+          lines: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 8], [8, 7]]
+        },
+        {
+          name: "Sagittarius (คนยิงธนู)",
+          stars: [[275.25, -29.83], [276.04, -34.38], [276.99, -25.42], [283.82, -26.30], [285.65, -29.88], [286.35, -21.02], [279.90, -26.99], [274.41, -36.76]],
+          lines: [[0, 1], [1, 7], [0, 2], [2, 3], [3, 4], [4, 1], [0, 4], [3, 5], [2, 6]]
+        },
+        {
+          name: "Capricornus (แพะทะเล)",
+          stars: [[304.51, -12.54], [305.25, -14.78], [326.76, -16.13], [325.02, -16.66], [311.55, -25.27], [316.49, -17.23]],
+          lines: [[0, 1], [1, 4], [4, 3], [3, 2], [2, 5], [5, 0]]
+        },
+        {
+          name: "Aquarius (คนแบกหม้อน้ำ)",
+          stars: [[331.45, -0.32], [322.89, -5.57], [335.41, -1.39], [339.39, -0.12], [343.66, -15.82], [336.32, -0.02]],
+          lines: [[1, 0], [0, 2], [2, 5], [5, 3], [2, 4]]
+        },
+        {
+          name: "Pisces (ปลาคู่)",
+          stars: [[30.97, 2.76], [18.44, 7.58], [354.99, 5.63], [349.29, 3.28], [351.73, 6.38], [22.87, 15.35], [17.43, 24.58]],
+          lines: [[3, 4], [4, 2], [2, 1], [1, 0], [0, 5], [5, 6]]
+        },
+        {
+          name: "Orion (นายพราน)",
+          stars: [[88.79, 7.41], [81.28, 6.35], [78.63, -8.20], [86.94, -9.67], [83.00, -0.30], [84.05, -1.20], [85.19, -1.94], [83.78, 9.93]],
+          lines: [[0, 7], [7, 1], [1, 4], [4, 5], [5, 6], [6, 0], [4, 2], [2, 3], [3, 6]]
+        },
+        {
+          name: "Ursa Major (หมีใหญ่)",
+          stars: [[165.93, 61.75], [165.46, 56.38], [178.46, 53.69], [183.86, 57.03], [193.51, 55.96], [200.98, 54.93], [206.89, 49.31]],
+          lines: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]
+        },
+        {
+          name: "Cassiopeia (ค้างคาว)",
+          stars: [[2.29, 59.15], [10.13, 56.54], [14.18, 60.72], [21.45, 60.24], [28.60, 63.67]],
+          lines: [[0, 1], [1, 2], [2, 3], [3, 4]]
+        },
+        {
+          name: "Canis Major (หมาใหญ่)",
+          stars: [[101.29, -16.72], [95.67, -17.96], [105.76, -26.39], [107.10, -29.30], [111.02, -29.30], [104.66, -28.97]],
+          lines: [[1, 0], [0, 5], [5, 2], [2, 3], [3, 4]]
+        },
+        {
+          name: "Cygnus (หงส์)",
+          stars: [[310.36, 45.28], [305.56, 40.26], [292.68, 27.96], [296.24, 45.13], [311.55, 33.97]],
+          lines: [[0, 1], [1, 2], [3, 1], [1, 4]]
+        },
+        {
+          name: "Crux (กางเขนใต้)",
+          stars: [[186.65, -63.10], [187.79, -57.11], [183.79, -58.75], [191.93, -59.69]],
+          lines: [[0, 1], [2, 3]]
+        }
+      ];
+
+      const PLANET_DEFS = [
+        { key: "Asc", body: null, isAngle: true, symbol: "ลั", nameTh: "ลัคนา", nameEn: "Ascendant (ภพ 1)", color: "#f2cc60" },
+        { key: "Dsc", body: null, isAngle: true, symbol: "อั", nameTh: "อัสตลัคน์", nameEn: "Descendant (ภพ 7)", color: "#e3b341" },
+        { key: "MC",  body: null, isAngle: true, symbol: "มั", nameTh: "มัธยลัคน์", nameEn: "Midheaven MC (ภพ 10)", color: "#39c5cf" },
+        { key: "IC",  body: null, isAngle: true, symbol: "ปา", nameTh: "ปาตาลลัคน์", nameEn: "Imum Coeli IC (ภพ 4)", color: "#bc8cff" },
+        { key: "Sun", body: "Sun", symbol: "☉", nameTh: "อาทิตย์", nameEn: "Sun (Surya)", color: "#ffbe3d" },
+        { key: "Moon", body: "Moon", symbol: "☽", nameTh: "จันทร์", nameEn: "Moon (Chandra)", color: "#e6edf3" },
+        { key: "Mars", body: "Mars", symbol: "♂", nameTh: "อังคาร", nameEn: "Mars (Mangala)", color: "#ff6b6b" },
+        { key: "Mercury", body: "Mercury", symbol: "☿", nameTh: "พุธ", nameEn: "Mercury (Budha)", color: "#56d364" },
+        { key: "Jupiter", body: "Jupiter", symbol: "♃", nameTh: "พฤหัสบดี", nameEn: "Jupiter (Guru)", color: "#ffa657" },
+        { key: "Venus", body: "Venus", symbol: "♀", nameTh: "ศุกร์", nameEn: "Venus (Shukra)", color: "#ff9bce" },
+        { key: "Saturn", body: "Saturn", symbol: "♄", nameTh: "เสาร์", nameEn: "Saturn (Shani)", color: "#79c0ff" },
+        { key: "Rahu", body: null, symbol: "☊", nameTh: "ราหู", nameEn: "Rahu (North Node)", color: "#d2a8ff" },
+        { key: "Ketu", body: null, symbol: "☋", nameTh: "เกตุ", nameEn: "Ketu (South Node)", color: "#a5d6ff" }
+      ];
+
+      // =========================================================================
+      // 2. MATH & ASTRONOMICAL CALCULATION ENGINE (astronomy-engine + Fallback)
+      // =========================================================================
+      function norm360(deg) {
+        return ((deg % 360) + 360) % 360;
+      }
+
+      function toJulianDate(date) {
+        return date.getTime() / 86400000 + 2440587.5;
+      }
+
+      function getObliquityDeg(T) {
+        // Mean obliquity of the ecliptic (IAU)
+        return 23.4392911 - 0.013004167 * T - 1.6389e-7 * T * T + 5.036e-7 * T * T * T;
+      }
+
+      function calcAyanamsa(jd, mode) {
+        const T = (jd - 2451545.0) / 36525;
+        // Precession in longitude from J2000.0 (degrees)
+        const precession = (5028.796195 * T + 1.1054348 * T * T) / 3600;
+        // Mean lunar node for dominant nutation term (~17.2")
+        const omega = norm360(125.04452 - 1934.136261 * T) * DEG2RAD;
+        const nutationLon = -0.00478 * Math.sin(omega);
+
+        // J2000.0 base values
+        if (mode === "raman") {
+          return 22.41033 + precession;
+        }
+        if (mode === "kp") {
+          return 23.75711 + precession;
+        }
+        // Default: Lahiri (Chitrapaksha) — J2000.0 ≈ 23.857° -> 2026 ≈ 24.22°
+        return 23.857092 + precession + nutationLon;
+      }
+
+      function eclipticToEquat(lonDeg, latDeg = 0, obliquityDeg = 23.4393) {
+        const lam = lonDeg * DEG2RAD;
+        const bet = latDeg * DEG2RAD;
+        const eps = obliquityDeg * DEG2RAD;
+
+        const sinDec = Math.sin(bet) * Math.cos(eps) + Math.cos(bet) * Math.sin(eps) * Math.sin(lam);
+        const dec = Math.asin(Math.max(-1, Math.min(1, sinDec))) * RAD2DEG;
+        const y = Math.sin(lam) * Math.cos(eps) - Math.tan(bet) * Math.sin(eps);
+        const x = Math.cos(lam);
+        const ra = norm360(Math.atan2(y, x) * RAD2DEG);
+        return { ra, dec };
+      }
+
+      function equatToHoriz(raDeg, decDeg, latDeg, lstDeg) {
+        const ha = (lstDeg - raDeg) * DEG2RAD;
+        const dec = decDeg * DEG2RAD;
+        const lat = latDeg * DEG2RAD;
+
+        const sinAlt = Math.sin(dec) * Math.sin(lat) + Math.cos(dec) * Math.cos(lat) * Math.cos(ha);
+        const alt = Math.asin(Math.max(-1, Math.min(1, sinAlt))) * RAD2DEG;
+
+        const y = -Math.sin(ha) * Math.cos(dec);
+        const x = Math.sin(dec) * Math.cos(lat) - Math.cos(dec) * Math.sin(lat) * Math.cos(ha);
+        const az = norm360(Math.atan2(y, x) * RAD2DEG);
+        return { alt, az };
+      }
+
+      // Pure JS Keplerian fallback in case CDN is offline
+      const FALLBACK_ORBITS = {
+        Mercury: { a: 0.387099, e: 0.205635, i: 7.0049, O: 48.331, w: 29.124, M0: 174.795, n: 4.09233445 },
+        Venus:   { a: 0.723332, e: 0.006772, i: 3.3947, O: 76.680, w: 54.884, M0: 50.115,  n: 1.60213034 },
+        Earth:   { a: 1.000001, e: 0.016709, i: 0.0000, O: 0.000,  w: 102.937, M0: 357.529, n: 0.98560028 },
+        Mars:    { a: 1.523679, e: 0.093405, i: 1.8497, O: 49.558, w: 286.502, M0: 19.373,  n: 0.52402068 },
+        Jupiter: { a: 5.202603, e: 0.048498, i: 1.3033, O: 100.464, w: 273.867, M0: 20.020,  n: 0.08308529 },
+        Saturn:  { a: 9.554909, e: 0.055546, i: 2.4889, O: 113.665, w: 339.392, M0: 317.020, n: 0.03344414 }
+      };
+
+      function helioCoordsFallback(elem, d) {
+        const M = norm360(elem.M0 + elem.n * d) * DEG2RAD;
+        let E = M;
+        for (let k = 0; k < 6; k++) {
+          E = E - (E - elem.e * Math.sin(E) - M) / (1 - elem.e * Math.cos(E));
+        }
+        const xv = elem.a * (Math.cos(E) - elem.e);
+        const yv = elem.a * Math.sqrt(1 - elem.e * elem.e) * Math.sin(E);
+        const v = Math.atan2(yv, xv);
+        const r = Math.hypot(xv, yv);
+
+        const O = elem.O * DEG2RAD;
+        const w = elem.w * DEG2RAD;
+        const i = elem.i * DEG2RAD;
+        const u = v + w;
+
+        const xh = r * (Math.cos(O) * Math.cos(u) - Math.sin(O) * Math.sin(u) * Math.cos(i));
+        const yh = r * (Math.sin(O) * Math.cos(u) + Math.cos(O) * Math.sin(u) * Math.cos(i));
+        const zh = r * (Math.sin(u) * Math.sin(i));
+        return { xh, yh, zh };
+      }
+
+      function computeBodyFallback(bodyKey, jd, obl) {
+        const d = jd - 2451545.0;
+        const earth = helioCoordsFallback(FALLBACK_ORBITS.Earth, d);
+
+        if (bodyKey === "Sun") {
+          const elon = norm360(Math.atan2(-earth.yh, -earth.xh) * RAD2DEG);
+          const eq = eclipticToEquat(elon, 0, obl);
+          return { elon, elat: 0, ra: eq.ra, dec: eq.dec };
+        }
+        if (bodyKey === "Moon") {
+          const T = d / 36525;
+          const Lp = norm360(218.3164477 + 481267.88123421 * T);
+          const D = norm360(297.8501921 + 445267.1114034 * T) * DEG2RAD;
+          const M = norm360(357.5291092 + 35999.0502909 * T) * DEG2RAD;
+          const Mp = norm360(134.9633964 + 477198.8675055 * T) * DEG2RAD;
+          const F = norm360(93.2720950 + 483202.0175233 * T) * DEG2RAD;
+          const elon = norm360(
+            Lp +
+            6.289 * Math.sin(Mp) +
+            1.274 * Math.sin(2 * D - Mp) +
+            0.658 * Math.sin(2 * D) +
+            0.214 * Math.sin(2 * Mp) -
+            0.186 * Math.sin(M) -
+            0.114 * Math.sin(2 * F)
+          );
+          const elat = 5.128 * Math.sin(F) + 0.280 * Math.sin(Mp + F) + 0.277 * Math.sin(Mp - F);
+          const eq = eclipticToEquat(elon, elat, obl);
+          return { elon, elat, ra: eq.ra, dec: eq.dec };
+        }
+
+        const p = helioCoordsFallback(FALLBACK_ORBITS[bodyKey], d);
+        const gx = p.xh - earth.xh;
+        const gy = p.yh - earth.yh;
+        const gz = p.zh - earth.zh;
+        const elon = norm360(Math.atan2(gy, gx) * RAD2DEG);
+        const elat = Math.atan2(gz, Math.hypot(gx, gy)) * RAD2DEG;
+        const eq = eclipticToEquat(elon, elat, obl);
+        return { elon, elat, ra: eq.ra, dec: eq.dec };
+      }
+
+      function computeBodyEclipticLon(bodyKey, date, jd, obl, useAstroEngine) {
+        if (useAstroEngine) {
+          const vec = Astronomy.GeoVector(Astronomy.Body[bodyKey], date, true);
+          return Astronomy.Ecliptic(vec).elon;
+        }
+        return computeBodyFallback(bodyKey, jd, obl).elon;
+      }
+
+      function calcVedicData(tropicalDeg, ayanamsa) {
+        const sidereal = norm360(tropicalDeg - ayanamsa);
+        const rashiIndex = Math.floor(sidereal / 30) % 12;
+        const degInRashi = sidereal % 30;
+        const nakSpan = 360 / 27; // 13.333333°
+        const nakIndex = Math.floor(sidereal / nakSpan) % 27;
+        const degInNak = sidereal % nakSpan;
+        const pada = Math.floor(degInNak / (nakSpan / 4)) + 1;
+
+        const navSpan = 360 / 108; // 3.333333° (3°20')
+        const navGlobalIndex = Math.floor(sidereal / navSpan) % 108;
+        const navamsaInRashi = (navGlobalIndex % 9) + 1;
+        const navamsaRashiIndex = navGlobalIndex % 12;
+        const isVargottama = rashiIndex === navamsaRashiIndex;
+
+        return {
+          tropical: norm360(tropicalDeg),
+          sidereal,
+          rashiIndex,
+          rashi: RASHIS[rashiIndex],
+          degInRashi,
+          nakIndex,
+          nak: NAKSHATRAS[nakIndex],
+          pada,
+          navGlobalIndex,
+          navamsaInRashi,
+          navamsaRashiIndex,
+          navamsaRashi: RASHIS[navamsaRashiIndex],
+          isVargottama
+        };
+      }
+
+      function formatDMS(deg) {
+        let totalMin = Math.round(deg * 60);
+        const d = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        return `${d}°${String(m).padStart(2, "0")}'`;
+      }
+
+      function formatFullDeg(deg) {
+        let totalMin = Math.round(norm360(deg) * 60) % (360 * 60);
+        const d = Math.floor(totalMin / 60);
+        const m = totalMin % 60;
+        return `${String(d).padStart(3, "0")}°${String(m).padStart(2, "0")}'`;
+      }
+
+      function formatHoursHMS(hours) {
+        const hNorm = ((hours % 24) + 24) % 24;
+        const h = Math.floor(hNorm);
+        const mFloat = (hNorm - h) * 60;
+        const m = Math.floor(mFloat);
+        const s = Math.floor((mFloat - m) * 60);
+        return `${String(h).padStart(2, "0")}h ${String(m).padStart(2, "0")}m ${String(s).padStart(2, "0")}s`;
+      }
+
+      // =========================================================================
+      // 3. SINGLE SOURCE OF TRUTH: buildEphemerisData(state)
+      // =========================================================================
+      function buildEphemerisData(utcDate, latDeg, lonDeg, ayanamsaMode) {
+        const useAstroEngine = typeof window.Astronomy !== "undefined";
+        const jd = toJulianDate(utcDate);
+        const T = (jd - 2451545.0) / 36525;
+        const obliquity = getObliquityDeg(T);
+        const ayanamsa = calcAyanamsa(jd, ayanamsaMode);
+
+        let gastHours;
+        if (useAstroEngine) {
+          gastHours = Astronomy.SiderealTime(utcDate);
+        } else {
+          const gmstDeg = norm360(
+            280.46061837 + 360.98564736629 * (jd - 2451545.0) + 0.000387933 * T * T - (T * T * T) / 38710000
+          );
+          gastHours = gmstDeg / 15;
+        }
+
+        const lstHours = ((gastHours + lonDeg / 15) % 24 + 24) % 24;
+        const lstDeg = lstHours * 15;
+        const observer = useAstroEngine ? new Astronomy.Observer(latDeg, lonDeg, 0) : null;
+
+        // Ascendant (Lagna) formula from spec:
+        // atan2(cos(LST), -sin(LST)*cos(eps) - tan(Lat)*sin(eps))
+        const clampedLat = Math.max(-89.5, Math.min(89.5, latDeg));
+        const lstRad = lstDeg * DEG2RAD;
+        const epsRad = obliquity * DEG2RAD;
+        const latRad = clampedLat * DEG2RAD;
+        const ascTropical = norm360(
+          Math.atan2(
+            Math.cos(lstRad),
+            -Math.sin(lstRad) * Math.cos(epsRad) - Math.tan(latRad) * Math.sin(epsRad)
+          ) * RAD2DEG
+        );
+        const ascEq = eclipticToEquat(ascTropical, 0, obliquity);
+        const ascHoriz = equatToHoriz(ascEq.ra, ascEq.dec, latDeg, lstDeg);
+
+        const dscTropical = norm360(ascTropical + 180);
+        const dscEq = eclipticToEquat(dscTropical, 0, obliquity);
+        const dscHoriz = equatToHoriz(dscEq.ra, dscEq.dec, latDeg, lstDeg);
+
+        // Midheaven (MC / มัธยลัคน์) & Imum Coeli (IC / ปาตาลลัคน์)
+        // Upper Meridian: RA = LST -> tan(lon_MC) = sin(LST) / (cos(LST) * cos(eps))
+        const mcTropical = norm360(
+          Math.atan2(Math.sin(lstRad), Math.cos(lstRad) * Math.cos(epsRad)) * RAD2DEG
+        );
+        const mcEq = eclipticToEquat(mcTropical, 0, obliquity);
+        const mcHoriz = equatToHoriz(mcEq.ra, mcEq.dec, latDeg, lstDeg);
+
+        const icTropical = norm360(mcTropical + 180);
+        const icEq = eclipticToEquat(icTropical, 0, obliquity);
+        const icHoriz = equatToHoriz(icEq.ra, icEq.dec, latDeg, lstDeg);
+
+        // Rahu / Ketu (Mean Lunar Ascending Node)
+        const rahuTropical = norm360(125.04452 - 1934.136261 * T + 0.0020708 * T * T);
+        const ketuTropical = norm360(rahuTropical + 180);
+        const rahuEq = eclipticToEquat(rahuTropical, 0, obliquity);
+        const ketuEq = eclipticToEquat(ketuTropical, 0, obliquity);
+        const rahuHoriz = equatToHoriz(rahuEq.ra, rahuEq.dec, latDeg, lstDeg);
+        const ketuHoriz = equatToHoriz(ketuEq.ra, ketuEq.dec, latDeg, lstDeg);
+
+        const futureDate = new Date(utcDate.getTime() + 3600 * 1000);
+        const futureJd = toJulianDate(futureDate);
+        const futureObl = getObliquityDeg((futureJd - 2451545.0) / 36525);
+
+        const staticPoints = {
+          Asc: { eq: ascEq, hz: ascHoriz, trop: ascTropical, retro: false },
+          Dsc: { eq: dscEq, hz: dscHoriz, trop: dscTropical, retro: false },
+          MC:  { eq: mcEq,  hz: mcHoriz,  trop: mcTropical,  retro: false },
+          IC:  { eq: icEq,  hz: icHoriz,  trop: icTropical,  retro: false },
+          Rahu:{ eq: rahuEq,hz: rahuHoriz,trop: rahuTropical,retro: true },
+          Ketu:{ eq: ketuEq,hz: ketuHoriz,trop: ketuTropical,retro: true }
+        };
+
+        const bodies = PLANET_DEFS.map((def) => {
+          if (staticPoints[def.key]) {
+            const sp = staticPoints[def.key];
+            return {
+              ...def,
+              ra: sp.eq.ra,
+              dec: sp.eq.dec,
+              alt: sp.hz.alt,
+              az: sp.hz.az,
+              retrograde: sp.retro,
+              vedic: calcVedicData(sp.trop, ayanamsa)
+            };
+          }
+
+          let raDeg, decDeg, altDeg, azDeg, elon;
+          if (useAstroEngine) {
+            const bodyEnum = Astronomy.Body[def.body];
+            const eq = Astronomy.Equator(bodyEnum, utcDate, observer, true, true);
+            const hz = Astronomy.Horizon(utcDate, observer, eq.ra, eq.dec, "normal");
+            raDeg = eq.ra * 15;
+            decDeg = eq.dec;
+            altDeg = hz.altitude;
+            azDeg = hz.azimuth;
+            elon = Astronomy.Ecliptic(Astronomy.GeoVector(bodyEnum, utcDate, true)).elon;
+          } else {
+            const fb = computeBodyFallback(def.body, jd, obliquity);
+            const hz = equatToHoriz(fb.ra, fb.dec, latDeg, lstDeg);
+            raDeg = fb.ra;
+            decDeg = fb.dec;
+            altDeg = hz.alt;
+            azDeg = hz.az;
+            elon = fb.elon;
+          }
+
+          let retrograde = false;
+          if (def.key !== "Sun" && def.key !== "Moon") {
+            const elonNext = computeBodyEclipticLon(def.body, futureDate, futureJd, futureObl, useAstroEngine);
+            const delta = ((elonNext - elon + 540) % 360) - 180;
+            retrograde = delta < 0;
+          }
+
+          return {
+            ...def,
+            ra: raDeg,
+            dec: decDeg,
+            alt: altDeg,
+            az: azDeg,
+            retrograde,
+            vedic: calcVedicData(elon, ayanamsa)
+          };
+        });
+
+        // Compute horizontal coordinates for all 27 Yogataras & bright stars
+        const yogataras = YOGATARAS.map((star) => {
+          const hz = equatToHoriz(star.ra, star.dec, latDeg, lstDeg);
+          const nakObj = NAKSHATRAS[star.nakNum - 1];
+          return { ...star, alt: hz.alt, az: hz.az, nakObj };
+        });
+
+        const brightStars = BRIGHT_STARS.map((star) => {
+          const hz = equatToHoriz(star.ra, star.dec, latDeg, lstDeg);
+          return { ...star, alt: hz.alt, az: hz.az };
+        });
+
+        // Moon Phase, Illumination, Distance & Local Sky Tilt
+        const sunBody = bodies.find((b) => b.key === "Sun");
+        const moonBody = bodies.find((b) => b.key === "Moon");
+        const moonPhaseDeg = norm360(moonBody.vedic.tropical - sunBody.vedic.tropical);
+        const synodicMonth = 29.530588853;
+        const ageDays = (moonPhaseDeg / 360) * synodicMonth;
+
+        let illumFrac, phaseAngleDeg, mag, distKm;
+        if (useAstroEngine) {
+          const illum = Astronomy.Illumination(Astronomy.Body.Moon, utcDate);
+          const moonVec = Astronomy.GeoVector(Astronomy.Body.Moon, utcDate, true);
+          illumFrac = illum.phase_fraction;
+          phaseAngleDeg = illum.phase_angle;
+          mag = illum.mag;
+          distKm = Math.hypot(moonVec.x, moonVec.y, moonVec.z) * 149597870.7;
+        } else {
+          const fbMoon = computeBodyFallback("Moon", jd, obliquity);
+          const dLonRad = moonPhaseDeg * DEG2RAD;
+          const bLatRad = fbMoon.elat * DEG2RAD;
+          const cosElong = Math.max(-1, Math.min(1, Math.cos(dLonRad) * Math.cos(bLatRad)));
+          const elongDeg = Math.acos(cosElong) * RAD2DEG;
+          phaseAngleDeg = 180 - elongDeg;
+          illumFrac = (1 - cosElong) / 2;
+          // Allen's lunar visual magnitude approximation
+          mag = -12.73 + 0.026 * phaseAngleDeg + 4e-9 * Math.pow(phaseAngleDeg, 4);
+          // Primary Meeus distance terms
+          const D = norm360(297.8501921 + 445267.1114034 * T) * DEG2RAD;
+          const Mp = norm360(134.9633964 + 477198.8675055 * T) * DEG2RAD;
+          distKm = 385000.56 - 20905.355 * Math.cos(Mp) - 3699.111 * Math.cos(2 * D - Mp) - 2955.968 * Math.cos(2 * D) - 569.925 * Math.cos(2 * Mp);
+        }
+
+        // Bright-limb position angle & local parallactic angle
+        const dRa = (sunBody.ra - moonBody.ra) * DEG2RAD;
+        const decS = sunBody.dec * DEG2RAD;
+        const decM = moonBody.dec * DEG2RAD;
+        const chi = Math.atan2(
+          Math.cos(decS) * Math.sin(dRa),
+          Math.sin(decS) * Math.cos(decM) - Math.cos(decS) * Math.sin(decM) * Math.cos(dRa)
+        );
+        const haM = (lstDeg - moonBody.ra) * DEG2RAD;
+        const qParallactic = Math.atan2(
+          Math.sin(haM),
+          Math.tan(latRad) * Math.cos(decM) - Math.sin(decM) * Math.cos(haM)
+        );
+        // Screen rotation relative to default Right/Left horizontal lit-limb
+        const isWaning = moonPhaseDeg > 180;
+        const paZenith = chi - qParallactic;
+        // Convert PA_zenith (0=Up, +90=Left, -90=Right) to screen rotation from +X (Right)
+        // Lit direction on screen: (-sin(paZenith), -cos(paZenith)) -> atan2(uy, ux)
+        const ux = -Math.sin(paZenith);
+        const uy = -Math.cos(paZenith);
+        const screenAngleFromRight = Math.atan2(uy, ux);
+        const skyTiltRad = isWaning ? screenAngleFromRight - Math.PI : screenAngleFromRight;
+
+        // Thai Tithi (1..30) & 8 Phase Index
+        const tithi = Math.floor(moonPhaseDeg / 12) + 1;
+        const thaiTithiText = tithi <= 15
+          ? (tithi === 15 ? "ขึ้น 15 ค่ำ (วันเพ็ญ)" : `ขึ้น ${tithi} ค่ำ`)
+          : (tithi === 30 ? "แรม 15 ค่ำ (วันเดือนดับ)" : `แรม ${tithi - 15} ค่ำ`);
+
+        const phaseIdx8 = Math.floor(((moonPhaseDeg + 22.5) % 360) / 45);
+        const PHASE_8 = [
+          { th: "เดือนดับ", en: "New Moon", ico: "🌑" },
+          { th: "ข้างขึ้นเสี้ยว", en: "Waxing Crescent", ico: "🌒" },
+          { th: "ขึ้นครึ่งดวง", en: "First Quarter", ico: "🌓" },
+          { th: "ขึ้นค่อนดวง", en: "Waxing Gibbous", ico: "🌔" },
+          { th: "เพ็ญเต็มดวง", en: "Full Moon", ico: "🌕" },
+          { th: "แรมค่อนดวง", en: "Waning Gibbous", ico: "🌖" },
+          { th: "แรมครึ่งดวง", en: "Last Quarter", ico: "🌗" },
+          { th: "ข้างแรมเสี้ยว", en: "Waning Crescent", ico: "🌘" }
+        ];
+
+        const moonDetails = {
+          moonPhaseDeg,
+          illumFrac,
+          illumPct: illumFrac * 100,
+          phaseAngleDeg,
+          mag,
+          ageDays,
+          synodicMonth,
+          distKm,
+          tithi,
+          thaiTithiText,
+          phaseIdx8,
+          phaseInfo: PHASE_8[phaseIdx8],
+          phaseList8: PHASE_8,
+          skyTiltRad,
+          moonBody
+        };
+
+        // Heliocentric Solar System Coordinates + Earth Aspect/Elongation Angles
+        const dJ2000 = jd - 2451545.0;
+        const earthFallback = useAstroEngine ? null : helioCoordsFallback(FALLBACK_ORBITS.Earth, dJ2000);
+        const HELIO_PLANETS = [
+          { key: "Earth",   symbol: "🌍", nameTh: "โลก",      nameEn: "Earth",   color: "#2ea043", bodyDef: null },
+          { key: "Mercury", symbol: "☿",  nameTh: "พุธ",      nameEn: "Mercury", color: "#56d364", bodyDef: bodies.find((b) => b.key === "Mercury") },
+          { key: "Venus",   symbol: "♀",  nameTh: "ศุกร์",     nameEn: "Venus",   color: "#ff9bce", bodyDef: bodies.find((b) => b.key === "Venus") },
+          { key: "Mars",    symbol: "♂",  nameTh: "อังคาร",   nameEn: "Mars",    color: "#ff6b6b", bodyDef: bodies.find((b) => b.key === "Mars") },
+          { key: "Jupiter", symbol: "♃",  nameTh: "พฤหัสบดี", nameEn: "Jupiter", color: "#ffa657", bodyDef: bodies.find((b) => b.key === "Jupiter") },
+          { key: "Saturn",  symbol: "♄",  nameTh: "เสาร์",    nameEn: "Saturn",  color: "#79c0ff", bodyDef: bodies.find((b) => b.key === "Saturn") }
+        ];
+
+        const classifyAspect = (degAbs) => {
+          const specs = [
+            { target: 0,   name: "กุม (0°)" },
+            { target: 60,  name: "โยค (60°)" },
+            { target: 90,  name: "ฉาก (90°)" },
+            { target: 120, name: "ตรีโกณ (120°)" },
+            { target: 180, name: "เล็ง (180°)" }
+          ];
+          for (const s of specs) {
+            if (Math.abs(degAbs - s.target) <= 6) return s.name;
+          }
+          return "—";
+        };
+
+        const helioPlanets = HELIO_PLANETS.map((hp) => {
+          let helioLonTrop, helioDistAU, geoDistAU;
+          if (useAstroEngine) {
+            const hv = Astronomy.HelioVector(Astronomy.Body[hp.key], utcDate);
+            helioLonTrop = Astronomy.Ecliptic(hv).elon;
+            helioDistAU = Math.hypot(hv.x, hv.y, hv.z);
+            if (hp.key === "Earth") {
+              geoDistAU = 0;
+            } else {
+              const gv = Astronomy.GeoVector(Astronomy.Body[hp.key], utcDate, true);
+              geoDistAU = Math.hypot(gv.x, gv.y, gv.z);
+            }
+          } else {
+            const p = hp.key === "Earth" ? earthFallback : helioCoordsFallback(FALLBACK_ORBITS[hp.key], dJ2000);
+            helioLonTrop = norm360(Math.atan2(p.yh, p.xh) * RAD2DEG);
+            helioDistAU = Math.hypot(p.xh, p.yh, p.zh);
+            geoDistAU = hp.key === "Earth"
+              ? 0
+              : Math.hypot(p.xh - earthFallback.xh, p.yh - earthFallback.yh, p.zh - earthFallback.zh);
+          }
+          const helioVedic = calcVedicData(helioLonTrop, ayanamsa);
+
+          let elongSigned = 0;
+          let elongAbs = 0;
+          let elongDir = "";
+          let aspectLabel = "—";
+          if (hp.bodyDef) {
+            elongSigned = ((hp.bodyDef.vedic.tropical - sunBody.vedic.tropical + 540) % 360) - 180;
+            elongAbs = Math.abs(elongSigned);
+            elongDir = elongSigned >= 0 ? "ตะวันออก ☉" : "ตะวันตก ☉";
+            aspectLabel = classifyAspect(elongAbs);
+          }
+
+          return {
+            ...hp,
+            helioLonTrop,
+            helioDistAU,
+            geoDistAU,
+            helioVedic,
+            elongSigned,
+            elongAbs,
+            elongDir,
+            aspectLabel
+          };
+        });
+
+        const earthHelio = helioPlanets[0];
+        const helioRows = [
+          {
+            key: "Sun",
+            symbol: "☉",
+            nameTh: "อาทิตย์",
+            color: sunBody.color,
+            elongAbs: 0,
+            elongDir: "ศูนย์กลาง",
+            aspectLabel: "อ้างอิง 0°",
+            helioSidereal: null,
+            helioRashi: null,
+            helioDistAU: 0,
+            geoDistAU: earthHelio.helioDistAU
+          },
+          {
+            key: "Moon",
+            symbol: "☽",
+            nameTh: "จันทร์",
+            color: moonBody.color,
+            elongAbs: moonDetails.moonPhaseDeg <= 180 ? moonDetails.moonPhaseDeg : 360 - moonDetails.moonPhaseDeg,
+            elongDir: moonDetails.moonPhaseDeg <= 180 ? "ข้างขึ้น (ตะวันออก ☉)" : "ข้างแรม (ตะวันตก ☉)",
+            aspectLabel: classifyAspect(moonDetails.moonPhaseDeg <= 180 ? moonDetails.moonPhaseDeg : 360 - moonDetails.moonPhaseDeg),
+            helioSidereal: earthHelio.helioVedic.sidereal,
+            helioRashi: earthHelio.helioVedic.rashi,
+            helioDistAU: earthHelio.helioDistAU,
+            geoDistAU: moonDetails.distKm / 149597870.7
+          },
+          ...helioPlanets.slice(1).map((p) => ({
+            key: p.key,
+            symbol: p.symbol,
+            nameTh: p.nameTh,
+            color: p.color,
+            elongAbs: p.elongAbs,
+            elongDir: p.elongDir,
+            aspectLabel: p.aspectLabel,
+            helioSidereal: p.helioVedic.sidereal,
+            helioRashi: p.helioVedic.rashi,
+            helioDistAU: p.helioDistAU,
+            geoDistAU: p.geoDistAU
+          }))
+        ];
+
+        const helioData = {
+          earth: earthHelio,
+          planets: helioPlanets,
+          rows: helioRows,
+          sunBody,
+          moonBody
+        };
+
+        return {
+          utcDate,
+          jd,
+          T,
+          latDeg,
+          lonDeg,
+          obliquity,
+          ayanamsa,
+          ayanamsaMode,
+          lstHours,
+          lstDeg,
+          rahuTropical,
+          useAstroEngine,
+          bodies,
+          yogataras,
+          brightStars,
+          moonDetails,
+          helioData
+        };
+      }
+
+      // =========================================================================
+      // 4. SKY MAP CANVAS RENDERER (2 Sides: Zenith Up & Nadir Down)
+      // =========================================================================
+      const canvas = document.getElementById("skyCanvas");
+      const nadirCanvas = document.getElementById("skyNadirCanvas");
+      const W = 560;
+      const H = 560;
+      const CANVAS_SCALE = canvas.width / W;
+      const CX = W / 2;
+      const CY = H / 2;
+      const R = 248;
+      let hitTargets = [];
+      let nadirHitTargets = [];
+
+      function getPalette(isNight) {
+        if (isNight) {
+          return {
+            grid: "rgba(255, 70, 60, 0.22)",
+            horizon: "rgba(255, 80, 70, 0.65)",
+            equator: "rgba(255, 90, 80, 0.42)",
+            ecliptic: "rgba(255, 110, 90, 0.88)",
+            lunarOrbit: "rgba(255, 160, 140, 0.85)",
+            diurnalSun: "rgba(255, 110, 90, 0.36)",
+            diurnalMoon: "rgba(255, 160, 140, 0.36)",
+            constellation: "rgba(255, 80, 70, 0.35)",
+            constStar: "rgba(255, 130, 120, 0.65)",
+            yoga: "#ff5544",
+            bright: "#ff9988",
+            text: "#ff8877",
+            mutedText: "rgba(255, 100, 90, 0.72)",
+            planetOverride: "#ff6961"
+          };
+        }
+        return {
+          grid: "rgba(139, 148, 158, 0.22)",
+          horizon: "rgba(88, 166, 255, 0.55)",
+          equator: "rgba(88, 166, 255, 0.45)",
+          ecliptic: "rgba(242, 204, 96, 0.88)",
+          lunarOrbit: "rgba(210, 168, 255, 0.88)",
+          diurnalSun: "rgba(255, 190, 61, 0.38)",
+          diurnalMoon: "rgba(210, 168, 255, 0.38)",
+          constellation: "rgba(88, 166, 255, 0.32)",
+          constStar: "rgba(200, 225, 255, 0.72)",
+          yoga: "#ff7b72",
+          bright: "#e6edf3",
+          text: "#e6edf3",
+          mutedText: "rgba(208, 215, 222, 0.78)",
+          planetOverride: null
+        };
+      }
+
+      function renderSkyDome(targetCanvas, targetHits, ephem, layers, isNight, view = { zoom: 1, panX: 0, panY: 0 }, hemisphere = "zenith") {
+        const ctx = targetCanvas.getContext("2d");
+        const isNadir = hemisphere === "nadir";
+        const zoom = view.zoom || 1;
+        const panX = view.panX || 0;
+        const panY = view.panY || 0;
+        const invText = 1 / Math.pow(zoom, 0.65);
+        const invLine = 1 / Math.pow(zoom, 0.75);
+
+        targetHits.length = 0;
+        ctx.setTransform(CANVAS_SCALE, 0, 0, CANVAS_SCALE, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        const pal = getPalette(isNight);
+
+        function projectHemi(altDeg, azDeg) {
+          const r = R * (isNadir ? (90 + altDeg) : (90 - altDeg)) / 90;
+          const azRad = azDeg * DEG2RAD;
+          return {
+            x: CX - r * Math.sin(azRad),
+            y: CY - r * Math.cos(azRad)
+          };
+        }
+
+        function drawGreatCircleHemi(points, strokeStyle, lineWidth, dash = []) {
+          ctx.save();
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          let drawing = false;
+          for (const p of points) {
+            const visible = isNadir ? p.alt <= 2 : p.alt >= -2;
+            if (visible) {
+              const pt = projectHemi(isNadir ? Math.min(0, p.alt) : Math.max(0, p.alt), p.az);
+              if (!drawing) {
+                ctx.moveTo(pt.x, pt.y);
+                drawing = true;
+              } else {
+                ctx.lineTo(pt.x, pt.y);
+              }
+            } else {
+              drawing = false;
+            }
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function placePathLabelHemi(points, text, color, offsetY = 0) {
+          let best = null;
+          for (const p of points) {
+            const ok = isNadir
+              ? (p.alt < -12 && (!best || p.alt < best.alt))
+              : (p.alt > 12 && (!best || p.alt > best.alt));
+            if (ok) best = p;
+          }
+          if (!best) return;
+          const pt = projectHemi(best.alt, best.az);
+          ctx.save();
+          ctx.font = `bold ${(10.5 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+          ctx.fillStyle = color;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(text, pt.x, pt.y + offsetY * invText);
+          ctx.restore();
+        }
+
+        function drawPathTickHemi(lonDeg, getBetaDeg, halfLen, color, lineWidth) {
+          const eps = 0.5;
+          const bC = getBetaDeg(lonDeg);
+          const eqC = eclipticToEquat(lonDeg, bC, ephem.obliquity);
+          const hzC = equatToHoriz(eqC.ra, eqC.dec, ephem.latDeg, ephem.lstDeg);
+          if (isNadir ? hzC.alt > 0 : hzC.alt < 0) return;
+
+          const eq1 = eclipticToEquat(lonDeg - eps, getBetaDeg(lonDeg - eps), ephem.obliquity);
+          const eq2 = eclipticToEquat(lonDeg + eps, getBetaDeg(lonDeg + eps), ephem.obliquity);
+          const hz1 = equatToHoriz(eq1.ra, eq1.dec, ephem.latDeg, ephem.lstDeg);
+          const hz2 = equatToHoriz(eq2.ra, eq2.dec, ephem.latDeg, ephem.lstDeg);
+
+          const ptC = projectHemi(hzC.alt, hzC.az);
+          const pt1 = projectHemi(hz1.alt, hz1.az);
+          const pt2 = projectHemi(hz2.alt, hz2.az);
+          const dx = pt2.x - pt1.x;
+          const dy = pt2.y - pt1.y;
+          const len = Math.hypot(dx, dy);
+          if (len < 1e-4) return;
+
+          const nx = -dy / len;
+          const ny = dx / len;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lineWidth;
+          ctx.beginPath();
+          ctx.moveTo(ptC.x - nx * halfLen, ptC.y - ny * halfLen);
+          ctx.lineTo(ptC.x + nx * halfLen, ptC.y + ny * halfLen);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Apply Camera Zoom & Pan
+        ctx.save();
+        ctx.translate(CX + panX, CY + panY);
+        ctx.scale(zoom, zoom);
+        ctx.translate(-CX, -CY);
+
+        // Outer compass labels (outside horizon circle)
+        ctx.save();
+        ctx.font = `bold ${(13 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+        ctx.fillStyle = pal.text;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("N (เหนือ)", CX, CY - R - 16 * invText);
+        ctx.fillText("S (ใต้)", CX, CY + R + 16 * invText);
+        ctx.fillText("E (ตะวันออก)", CX - R - 38 * invText, CY);
+        ctx.fillText("W (ตะวันตก)", CX + R + 38 * invText, CY);
+        ctx.restore();
+
+        // Clip inside Horizon Circle
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CX, CY, R, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Altitude rings (±30°, ±60°) & Cardinal Crosshair
+        ctx.strokeStyle = pal.grid;
+        ctx.lineWidth = 1 * invLine;
+        [30, 60].forEach((absAlt) => {
+          const rRing = R * (90 - absAlt) / 90;
+          ctx.beginPath();
+          ctx.arc(CX, CY, rRing, 0, Math.PI * 2);
+          ctx.stroke();
+        });
+        ctx.beginPath();
+        ctx.moveTo(CX - R, CY); ctx.lineTo(CX + R, CY);
+        ctx.moveTo(CX, CY - R); ctx.lineTo(CX, CY + R);
+        ctx.stroke();
+
+        // Center Zenith / Nadir mark
+        ctx.fillStyle = pal.mutedText;
+        ctx.beginPath();
+        ctx.arc(CX, CY, 2.2 * invText, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.font = `${(9 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+        ctx.fillText(isNadir ? "Nadir (-90°)" : "Zenith (+90°)", CX + 5 * invText, CY - 6 * invText);
+
+        // Celestial Equator
+        const eqPts = [];
+        for (let ra = 0; ra <= 360; ra += 4) {
+          eqPts.push(equatToHoriz(ra, 0, ephem.latDeg, ephem.lstDeg));
+        }
+        drawGreatCircleHemi(eqPts, pal.equator, 1.3 * invLine, [5 * invLine, 5 * invLine]);
+
+        // Diurnal Paths for Sun & Moon
+        if (layers.diurnalPaths) {
+          const sunBody = ephem.bodies.find((b) => b.key === "Sun");
+          const moonBody = ephem.bodies.find((b) => b.key === "Moon");
+          if (sunBody) {
+            const dSunPts = [];
+            for (let ra = 0; ra <= 360; ra += 4) {
+              dSunPts.push(equatToHoriz(ra, sunBody.dec, ephem.latDeg, ephem.lstDeg));
+            }
+            drawGreatCircleHemi(dSunPts, pal.diurnalSun, 1.2 * invLine, [2 * invLine, 4 * invLine]);
+          }
+          if (moonBody) {
+            const dMoonPts = [];
+            for (let ra = 0; ra <= 360; ra += 4) {
+              dMoonPts.push(equatToHoriz(ra, moonBody.dec, ephem.latDeg, ephem.lstDeg));
+            }
+            drawGreatCircleHemi(dMoonPts, pal.diurnalMoon, 1.2 * invLine, [2 * invLine, 4 * invLine]);
+          }
+        }
+
+        // สุริยมรรค (Ecliptic) + 12 Rashi Perpendicular Ticks
+        if (layers.ecliptic) {
+          const ecPts = [];
+          for (let lon = 0; lon <= 360; lon += 3) {
+            const eq = eclipticToEquat(lon, 0, ephem.obliquity);
+            ecPts.push(equatToHoriz(eq.ra, eq.dec, ephem.latDeg, ephem.lstDeg));
+          }
+          drawGreatCircleHemi(ecPts, pal.ecliptic, 2.0 * invLine);
+          for (let i = 0; i < 12; i++) {
+            const boundTrop = norm360(i * 30 + ephem.ayanamsa);
+            drawPathTickHemi(boundTrop, () => 0, 6 * invText, pal.ecliptic, 1.6 * invLine);
+          }
+          placePathLabelHemi(ecPts, "สุริยมรรค (Ecliptic)", pal.ecliptic, -16);
+        }
+
+        // จันทรมรรค (Lunar Orbit ±5.145°) + 27 Nakshatra Perpendicular Ticks
+        if (layers.lunarPath) {
+          const lunarPts = [];
+          const tanInc = Math.tan(5.145 * DEG2RAD);
+          const lunarBeta = (lon) => Math.atan(tanInc * Math.sin((lon - ephem.rahuTropical) * DEG2RAD)) * RAD2DEG;
+          for (let lon = 0; lon <= 360; lon += 3) {
+            const eq = eclipticToEquat(lon, lunarBeta(lon), ephem.obliquity);
+            lunarPts.push(equatToHoriz(eq.ra, eq.dec, ephem.latDeg, ephem.lstDeg));
+          }
+          drawGreatCircleHemi(lunarPts, pal.lunarOrbit, 1.65 * invLine, [6 * invLine, 4 * invLine]);
+
+          const nakSpan = 360 / 27;
+          for (let n = 0; n < 27; n++) {
+            const boundTrop = norm360(n * nakSpan + ephem.ayanamsa);
+            drawPathTickHemi(boundTrop, lunarBeta, 4.5 * invText, pal.lunarOrbit, 1.25 * invLine);
+
+            if (zoom >= 2.0) {
+              const midTrop = norm360(n * nakSpan + nakSpan / 2 + ephem.ayanamsa);
+              const eqM = eclipticToEquat(midTrop, lunarBeta(midTrop), ephem.obliquity);
+              const hzM = equatToHoriz(eqM.ra, eqM.dec, ephem.latDeg, ephem.lstDeg);
+              if (isNadir ? hzM.alt < -2 : hzM.alt > 2) {
+                const ptM = projectHemi(hzM.alt, hzM.az);
+                ctx.save();
+                ctx.font = `${(8.5 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+                ctx.fillStyle = pal.lunarOrbit;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(String(n + 1), ptM.x, ptM.y + 8 * invText);
+                ctx.restore();
+              }
+            }
+          }
+          placePathLabelHemi(lunarPts, "จันทรมรรค (Lunar Orbit)", pal.lunarOrbit, 15);
+        }
+
+        // Sidereal 12 Rashi labels on Ecliptic
+        if (layers.rashiLabels) {
+          ctx.save();
+          ctx.font = `${(11 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          for (let i = 0; i < 12; i++) {
+            const midTrop = norm360(i * 30 + 15 + ephem.ayanamsa);
+            const eqM = eclipticToEquat(midTrop, 0, ephem.obliquity);
+            const hzM = equatToHoriz(eqM.ra, eqM.dec, ephem.latDeg, ephem.lstDeg);
+            if (isNadir ? hzM.alt < -4 : hzM.alt > 4) {
+              const ptM = projectHemi(hzM.alt, hzM.az);
+              ctx.fillStyle = pal.ecliptic;
+              ctx.fillText(RASHIS[i].th, ptM.x, ptM.y - 10 * invText);
+            }
+          }
+          ctx.restore();
+        }
+
+        // Constellation Stick Figures
+        if (layers.constellations) {
+          ctx.save();
+          for (const con of CONSTELLATIONS) {
+            const projStars = con.stars.map(([ra, dec]) => {
+              const hz = equatToHoriz(ra, dec, ephem.latDeg, ephem.lstDeg);
+              return { ...hz, pt: projectHemi(hz.alt, hz.az) };
+            });
+
+            ctx.strokeStyle = pal.constellation;
+            ctx.lineWidth = 1.1 * invLine;
+            ctx.beginPath();
+            for (const [a, b] of con.lines) {
+              const sa = projStars[a];
+              const sb = projStars[b];
+              const ok = sa && sb && (isNadir
+                ? ((sa.alt < 6 || sb.alt < 6) && sa.alt < 25 && sb.alt < 25)
+                : ((sa.alt > -6 || sb.alt > -6) && sa.alt > -25 && sb.alt > -25));
+              if (ok) {
+                ctx.moveTo(sa.pt.x, sa.pt.y);
+                ctx.lineTo(sb.pt.x, sb.pt.y);
+              }
+            }
+            ctx.stroke();
+
+            ctx.fillStyle = pal.constStar;
+            for (const s of projStars) {
+              if (isNadir ? s.alt <= 0 : s.alt >= 0) {
+                ctx.beginPath();
+                ctx.arc(s.pt.x, s.pt.y, 1.5 * invText, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.restore();
+        }
+
+        // Bright Reference Stars
+        ctx.save();
+        for (const star of ephem.brightStars) {
+          if (isNadir ? star.alt >= 0 : star.alt < 0) continue;
+          const pt = projectHemi(star.alt, star.az);
+          const radius = Math.max(1.8, 3.8 - star.mag * 0.65) * invText;
+          ctx.fillStyle = pal.bright;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (layers.starLabels) {
+            ctx.font = `${(10 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+            ctx.fillStyle = pal.mutedText;
+            ctx.fillText(star.name.split(" ")[0], pt.x + radius + 3 * invText, pt.y + 3 * invText);
+          }
+
+          targetHits.push({
+            x: pt.x,
+            y: pt.y,
+            r: 10 * invText,
+            title: `${star.name}`,
+            lines: [
+              `ดาวฤกษ์สว่าง (${star.iau}) · Mag ${star.mag}`,
+              `Alt ${star.alt.toFixed(1)}° · Az ${star.az.toFixed(1)}°`
+            ]
+          });
+        }
+        ctx.restore();
+
+        // 27 Nakshatra Yogataras
+        if (layers.yogataras) {
+          ctx.save();
+          for (const star of ephem.yogataras) {
+            if (isNadir ? star.alt >= 0 : star.alt < 0) continue;
+            const pt = projectHemi(star.alt, star.az);
+            const radius = Math.max(1.8, 3.6 - star.mag * 0.45) * invText;
+            ctx.fillStyle = pal.yoga;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (layers.starLabels && (star.mag <= 2.9 || zoom >= 2)) {
+              ctx.font = `${(10 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+              ctx.fillStyle = pal.yoga;
+              ctx.fillText(`${star.nakNum}.${star.name}`, pt.x + radius + 3 * invText, pt.y - 2 * invText);
+            }
+
+            targetHits.push({
+              x: pt.x,
+              y: pt.y,
+              r: 11 * invText,
+              title: `โยคดารา #${star.nakNum}: ${star.name}`,
+              lines: [
+                `${star.iau} · Mag ${star.mag}`,
+                `นักษัตร: ${star.nakObj.th} (${star.nakObj.en})`,
+                `Alt ${star.alt.toFixed(1)}° · Az ${star.az.toFixed(1)}°`
+              ]
+            });
+          }
+          ctx.restore();
+        }
+
+        ctx.restore(); // End Horizon Clip
+
+        // Horizon Circle Border
+        ctx.save();
+        ctx.strokeStyle = pal.horizon;
+        ctx.lineWidth = 1.6 * invLine;
+        ctx.beginPath();
+        ctx.arc(CX, CY, R, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Plot 7 Planets + Rahu + Ketu + 4 Kendra Angles (ลัคนา, อัสตลัคน์, มัธยลัคน์, ปาตาลลัคน์)
+        ctx.save();
+        for (const b of ephem.bodies) {
+          const inHemi = isNadir ? (b.alt <= 0.5) : (b.alt >= -0.5);
+          if (!inHemi && !layers.belowHorizon) continue;
+
+          const clampedAlt = isNadir
+            ? (inHemi ? Math.min(0, b.alt) : Math.min(25, b.alt))
+            : (inHemi ? Math.max(0, b.alt) : Math.max(-25, b.alt));
+          const pt = projectHemi(clampedAlt, b.az);
+          const fillCol = pal.planetOverride || b.color;
+          const alpha = inHemi ? 1 : 0.36;
+
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, (b.key === "Sun" ? 8 : 6.5) * invText, 0, Math.PI * 2);
+          ctx.fillStyle = fillCol;
+          ctx.globalAlpha = alpha * 0.25;
+          ctx.fill();
+
+          ctx.globalAlpha = alpha;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, (b.key === "Sun" ? 5.2 : 4) * invText, 0, Math.PI * 2);
+          ctx.fillStyle = fillCol;
+          ctx.fill();
+          ctx.lineWidth = 1 * invLine;
+          ctx.strokeStyle = "#090c12";
+          ctx.stroke();
+
+          ctx.font = `bold ${(11.5 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+          ctx.fillStyle = fillCol;
+          const retroSuffix = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+          ctx.fillText(`${b.symbol} ${b.nameTh}${retroSuffix}`, pt.x + 8 * invText, pt.y + 4 * invText);
+
+          targetHits.push({
+            x: pt.x,
+            y: pt.y,
+            r: 14 * invText,
+            title: `${b.symbol} ${b.nameTh} (${b.nameEn})${retroSuffix}`,
+            lines: [
+              `นิรายนะ: ราศี${b.vedic.rashi.th} ${formatDMS(b.vedic.degInRashi)} (${b.vedic.sidereal.toFixed(2)}°)`,
+              `สายนะ: ${b.vedic.tropical.toFixed(2)}°`,
+              `นักษัตร: ${b.vedic.nak.num}. ${b.vedic.nak.th} บาท ${b.vedic.pada}`,
+              `Alt ${b.alt.toFixed(1)}° · Az ${b.az.toFixed(1)}° ${b.alt >= -0.5 ? "(เหนือขอบฟ้า)" : "(ใต้ขอบฟ้า)"}`
+            ]
+          });
+        }
+        ctx.restore();
+
+        ctx.restore(); // End Camera Zoom & Pan
+      }
+
+      // =========================================================================
+      // 5. JYOTISH CHART RENDERERS (South Indian 4x4 & North Indian SVG)
+      // =========================================================================
+      // 4x4 mapping: [row, col] -> rashiIndex (0=Mesha..11=Meena)
+      const SOUTH_GRID_MAP = [
+        [0, 0, 11], [0, 1, 0], [0, 2, 1], [0, 3, 2],
+        [1, 0, 10],                       [1, 3, 3],
+        [2, 0, 9],                        [2, 3, 4],
+        [3, 0, 8],  [3, 1, 7], [3, 2, 6], [3, 3, 5]
+      ];
+
+      function groupBodiesByRashi(bodies) {
+        const map = Array.from({ length: 12 }, () => []);
+        for (const b of bodies) {
+          map[b.vedic.rashiIndex].push(b);
+        }
+        return map;
+      }
+
+      function renderSouthIndianChart(container, ephem, localLabel) {
+        const byRashi = groupBodiesByRashi(ephem.bodies);
+        const lagnaRashi = ephem.bodies[0].vedic.rashiIndex;
+
+        // Build lookup by "r,c"
+        const cellLookup = {};
+        SOUTH_GRID_MAP.forEach(([r, c, idx]) => {
+          cellLookup[`${r},${c}`] = idx;
+        });
+
+        let html = `<div class="south-grid">`;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            if (r === 1 && c === 1) {
+              const asc = ephem.bodies[0];
+              html += `
+                <div class="si-center">
+                  <div class="chart-title">ราศีจักร (South Indian)</div>
+                  <div>${localLabel}</div>
+                  <div style="color:var(--muted);">Lat ${ephem.latDeg.toFixed(2)}° · Lon ${ephem.lonDeg.toFixed(2)}°</div>
+                  <div style="color:var(--gold);">ลัคนา: ${asc.vedic.rashi.th} ${formatDMS(asc.vedic.degInRashi)}</div>
+                  <div style="color:var(--muted);">Ayanamsa: ${ephem.ayanamsa.toFixed(4)}° (${ephem.ayanamsaMode.toUpperCase()})</div>
+                </div>`;
+              continue;
+            }
+            if ((r === 1 && c === 2) || (r === 2 && (c === 1 || c === 2))) {
+              continue; // spanned by .si-center
+            }
+
+            const rashiIdx = cellLookup[`${r},${c}`];
+            const isLagna = rashiIdx === lagnaRashi;
+            const rashi = RASHIS[rashiIdx];
+            const items = byRashi[rashiIdx]
+              .map((b) => {
+                const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+                return `<span class="p-pill" style="color:${b.color}; border-color:${b.color}44;">${b.symbol}${b.nameTh.slice(0, 2)}${retro} ${Math.floor(b.vedic.degInRashi)}°</span>`;
+              })
+              .join("");
+
+            html += `
+              <div class="si-cell ${isLagna ? "is-lagna" : ""}">
+                <div class="si-cell-head">
+                  <span>${rashi.abbr}</span>
+                  <span class="rashi-num">${rashiIdx + 1}</span>
+                </div>
+                <div class="si-planets">${items}</div>
+              </div>`;
+          }
+        }
+        html += `</div>`;
+        container.innerHTML = html;
+      }
+
+      // House 1..12 center points in 400x400 North Indian diamond SVG
+      const NORTH_HOUSE_CENTERS = [
+        { h: 1, x: 200, y: 105 },
+        { h: 2, x: 100, y: 46 },
+        { h: 3, x: 46,  y: 100 },
+        { h: 4, x: 105, y: 200 },
+        { h: 5, x: 46,  y: 300 },
+        { h: 6, x: 100, y: 354 },
+        { h: 7, x: 200, y: 295 },
+        { h: 8, x: 300, y: 354 },
+        { h: 9, x: 354, y: 300 },
+        { h: 10, x: 295, y: 200 },
+        { h: 11, x: 354, y: 100 },
+        { h: 12, x: 300, y: 46 }
+      ];
+
+      function renderNorthIndianChart(container, ephem) {
+        const byRashi = groupBodiesByRashi(ephem.bodies);
+        const lagnaRashi = ephem.bodies[0].vedic.rashiIndex;
+
+        let houseContent = "";
+        for (const hc of NORTH_HOUSE_CENTERS) {
+          const rashiIdx = (lagnaRashi + (hc.h - 1)) % 12;
+          const bodies = byRashi[rashiIdx];
+          const isDiamond = hc.h === 1 || hc.h === 4 || hc.h === 7 || hc.h === 10;
+
+          // Rashi number badge
+          const rashiNumY = isDiamond ? hc.y - 34 : hc.y - 16;
+          houseContent += `<text x="${hc.x}" y="${rashiNumY}" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700">${rashiIdx + 1} (${RASHIS[rashiIdx].abbr})</text>`;
+
+          // Planets stacked neatly
+          const startY = rashiNumY + 14;
+          bodies.forEach((b, idx) => {
+            const colOffset = bodies.length > 3 ? (idx % 2 === 0 ? -24 : 24) : 0;
+            const rowOffset = bodies.length > 3 ? Math.floor(idx / 2) * 13 : idx * 13;
+            const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+            const textColor = state.isNight ? "var(--text-strong)" : b.color;
+            houseContent += `<text x="${hc.x + colOffset}" y="${startY + rowOffset}" text-anchor="middle" fill="${textColor}" font-size="10.5" font-weight="600">${b.symbol}${b.nameTh.slice(0, 2)}${retro} ${Math.floor(b.vedic.degInRashi)}°</text>`;
+          });
+        }
+
+        container.innerHTML = `
+          <div class="north-svg-wrap">
+            <svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2" y="2" width="396" height="396" fill="none" stroke="var(--border)" stroke-width="2" />
+              <line x1="2" y1="2" x2="398" y2="398" stroke="var(--border)" stroke-width="1.5" />
+              <line x1="398" y1="2" x2="2" y2="398" stroke="var(--border)" stroke-width="1.5" />
+              <polygon points="200,2 398,200 200,398 2,200" fill="none" stroke="var(--gold)" stroke-width="1.5" stroke-opacity="0.7" />
+              ${houseContent}
+            </svg>
+          </div>`;
+      }
+
+      // =========================================================================
+      // 5B. THAI ASTROLOGICAL DIAL RENDERER (Rashi + Navamsa 108 + Nakshatra 27)
+      // =========================================================================
+      // Angle convention matching Thai Chakra:
+      // 0° Aries at 12:30 (-75° SVG), increasing counter-clockwise (-lon)
+      function chakraPolar(cx, cy, r, lonDeg) {
+        const rad = (-75 - lonDeg) * DEG2RAD;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad),
+          svgDeg: -75 - lonDeg
+        };
+      }
+
+      function annularSectorPath(cx, cy, rIn, rOut, lonStart, lonEnd) {
+        const p1 = chakraPolar(cx, cy, rOut, lonStart);
+        const p2 = chakraPolar(cx, cy, rOut, lonEnd);
+        const p3 = chakraPolar(cx, cy, rIn, lonEnd);
+        const p4 = chakraPolar(cx, cy, rIn, lonStart);
+        const largeArc = lonEnd - lonStart > 180 ? 1 : 0;
+        return [
+          `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+          `A ${rOut} ${rOut} 0 ${largeArc} 0 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+          `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+          `A ${rIn} ${rIn} 0 ${largeArc} 1 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+          "Z"
+        ].join(" ");
+      }
+
+      function escapeAttr(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/"/g, "&quot;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+      }
+
+      function getChakraTheme(isLight, isNight) {
+        if (isNight) {
+          return {
+            bg: "#090101",
+            ringAlt: "rgba(255, 69, 58, 0.06)",
+            stroke: "#6e1b1b",
+            rashiStroke: "#ff453a",
+            tick: "#9e2d2d",
+            rashiText: "#ff6961",
+            nakText: "#ff8877",
+            navText: "#d9534f",
+            navFill: "rgba(255, 69, 58, 0.16)",
+            vargottamaStroke: "#ff6961",
+            hubBg: "#120303",
+            textMain: "#ff8877",
+            muted: "#a83a3a",
+            pinBg: "#3d0a0a",
+            pinText: "#ff8877",
+            lagnaGlow: "rgba(255, 69, 58, 0.14)"
+          };
+        }
+        if (isLight) {
+          return {
+            bg: "#ffffff",
+            ringAlt: "rgba(15, 23, 42, 0.035)",
+            stroke: "#475569",
+            rashiStroke: "#dc2626",
+            tick: "#334155",
+            rashiText: "#c2410c",
+            nakText: "#0f172a",
+            navText: "#1e293b",
+            navFill: "rgba(37, 99, 235, 0.16)",
+            vargottamaStroke: "#16a34a",
+            hubBg: "#f8fafc",
+            textMain: "#0f172a",
+            muted: "#475569",
+            pinBg: "#1d4ed8",
+            pinText: "#ffffff",
+            lagnaGlow: "rgba(234, 179, 8, 0.16)"
+          };
+        }
+        return {
+          bg: "#0d1117",
+          ringAlt: "rgba(88, 166, 255, 0.05)",
+          stroke: "#30363d",
+          rashiStroke: "#ff7b72",
+          tick: "#6e7681",
+          rashiText: "#f2cc60",
+          nakText: "#e6edf3",
+          navText: "#c9d1d9",
+          navFill: "rgba(88, 166, 255, 0.22)",
+          vargottamaStroke: "#3fb950",
+          hubBg: "#161b22",
+          textMain: "#f0f6fc",
+          muted: "#8b949e",
+          pinBg: "#1f6feb",
+          pinText: "#ffffff",
+          lagnaGlow: "rgba(242, 204, 96, 0.10)"
+        };
+      }
+
+      function resolveCalloutAngles(bodies, minGapDeg = 10.5) {
+        const items = bodies
+          .map((b) => ({ body: b, dispLon: b.vedic.sidereal }))
+          .sort((a, b) => a.dispLon - b.dispLon);
+
+        // Relax circular overlaps
+        for (let iter = 0; iter < 10; iter++) {
+          for (let i = 0; i < items.length; i++) {
+            const nextIdx = (i + 1) % items.length;
+            let diff = items[nextIdx].dispLon - items[i].dispLon;
+            if (nextIdx === 0) diff += 360;
+            if (diff < minGapDeg) {
+              const push = (minGapDeg - diff) / 2;
+              items[i].dispLon = norm360(items[i].dispLon - push);
+              items[nextIdx].dispLon = norm360(items[nextIdx].dispLon + push);
+            }
+          }
+        }
+        return items;
+      }
+
+      function renderChakraDial(container, ephem, opts) {
+        const CX_D = 400, CY_D = 400;
+        const R_TICK_OUT = 312;
+        const R_RASHI_OUT = 304;
+        const R_RASHI_IN = 274;
+        const R_NAV_IN = 244;
+        const R_NAK_IN = 166;
+        const R_HUB = 70;
+
+        const th = getChakraTheme(opts.lightDial, opts.isNight);
+        const byRashi = groupBodiesByRashi(ephem.bodies);
+        const lagnaRashi = ephem.bodies[0].vedic.rashiIndex;
+
+        // Track occupied Navamsa indices so we can highlight them
+        const navOccupied = new Map();
+        for (const b of ephem.bodies) {
+          const idx = b.vedic.navGlobalIndex;
+          if (!navOccupied.has(idx)) navOccupied.set(idx, []);
+          navOccupied.get(idx).push(b);
+        }
+
+        let svg = [];
+
+        // 1. Base background circle
+        svg.push(`<circle cx="${CX_D}" cy="${CY_D}" r="${R_TICK_OUT}" fill="${th.bg}" stroke="${th.stroke}" stroke-width="1.5" />`);
+
+        // 2. Inner 12-Rashi Chakra Sectors (R_HUB .. R_NAK_IN)
+        for (let i = 0; i < 12; i++) {
+          const lon0 = i * 30;
+          const lon1 = (i + 1) * 30;
+          const isLagna = i === lagnaRashi;
+          const fill = isLagna ? th.lagnaGlow : (i % 2 === 1 ? th.ringAlt : "transparent");
+          const tipTitle = `ราศี${RASHIS[i].th} (${RASHIS[i].en})${isLagna ? " · ลัคนา" : ""}`;
+          const bodiesInRashi = byRashi[i];
+          const tipDesc = bodiesInRashi.length
+            ? `ดาวสถิต: ${bodiesInRashi.map((b) => `${b.symbol}${b.nameTh} ${formatDMS(b.vedic.degInRashi)}`).join(", ")}`
+            : "ไม่มีดาวเคราะห์สถิต";
+
+          svg.push(`<path class="dial-tip" data-title="${escapeAttr(tipTitle)}" data-lines="${escapeAttr(tipDesc)}" d="${annularSectorPath(CX_D, CY_D, R_HUB, R_NAK_IN, lon0, lon1)}" fill="${fill}" stroke="${th.stroke}" stroke-width="1" />`);
+
+          // Place planet pills inside the inner Rashi sector
+          if (opts.showInnerPlanets && bodiesInRashi.length > 0) {
+            const midLon = lon0 + 15;
+            bodiesInRashi.forEach((b, k) => {
+              const rPos = bodiesInRashi.length <= 2 ? 118 + k * 22 : 102 + (k % 3) * 20;
+              const angOffset = bodiesInRashi.length > 3 ? (k < 3 ? -6.5 : 6.5) : 0;
+              const p = chakraPolar(CX_D, CY_D, rPos, midLon + angOffset);
+              const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+              const col = opts.isNight ? th.textMain : (opts.lightDial && b.key === "Moon" ? "#334155" : b.color);
+              svg.push(`<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="${col}" font-size="11.5" font-weight="700" pointer-events="none">${b.symbol}${retro} ${Math.floor(b.vedic.degInRashi)}°</text>`);
+            });
+          }
+        }
+
+        // 3. Nakshatra Ring (27 sectors: R_NAK_IN .. R_NAV_IN)
+        const nakSpan = 360 / 27;
+        for (let n = 0; n < 27; n++) {
+          const lon0 = n * nakSpan;
+          const lon1 = (n + 1) * nakSpan;
+          const midLon = (lon0 + lon1) / 2;
+          const nak = NAKSHATRAS[n];
+          const fill = n % 2 === 1 ? th.ringAlt : "transparent";
+
+          const tipTitle = `นักษัตรที่ ${nak.num}: ${nak.th} (${nak.en})`;
+          const tipDesc = `ช่วง ${formatFullDeg(lon0)} – ${formatFullDeg(lon1)} | ดาวเจ้าเรือน: ${nak.lord}`;
+          svg.push(`<path class="dial-tip" data-title="${escapeAttr(tipTitle)}" data-lines="${escapeAttr(tipDesc)}" d="${annularSectorPath(CX_D, CY_D, R_NAK_IN, R_NAV_IN, lon0, lon1)}" fill="${fill}" stroke="${th.stroke}" stroke-width="0.9" />`);
+
+          // Radial readable Nakshatra name + number
+          const pTxt = chakraPolar(CX_D, CY_D, (R_NAK_IN + R_NAV_IN) / 2, midLon);
+          const rad = pTxt.svgDeg * DEG2RAD;
+          const flip = Math.cos(rad) < 0;
+          const rot = flip ? pTxt.svgDeg + 180 : pTxt.svgDeg;
+          svg.push(`
+            <g transform="translate(${pTxt.x.toFixed(1)},${pTxt.y.toFixed(1)}) rotate(${rot.toFixed(2)})" pointer-events="none">
+              <text x="0" y="-4" text-anchor="middle" dominant-baseline="central" fill="${th.nakText}" font-size="10.2" font-weight="600">${nak.num}. ${nak.th}</text>
+              <text x="0" y="7" text-anchor="middle" dominant-baseline="central" fill="${th.muted}" font-size="8.2">(${nak.lord})</text>
+            </g>`);
+        }
+
+        // 4. Navamsa Ring (108 sectors: R_NAV_IN .. R_RASHI_IN)
+        const navSpan = 360 / 108;
+        for (let nv = 0; nv < 108; nv++) {
+          const lon0 = nv * navSpan;
+          const lon1 = (nv + 1) * navSpan;
+          const midLon = (lon0 + lon1) / 2;
+          const rashiIdx = Math.floor(nv / 9);
+          const navInRashi = (nv % 9) + 1;
+          const navRashiIdx = nv % 12;
+          const nakIdx = Math.floor(nv / 4);
+          const pada = (nv % 4) + 1;
+          const isVargottama = rashiIdx === navRashiIdx;
+          const occ = navOccupied.get(nv);
+
+          const fill = occ ? th.navFill : (nakIdx % 2 === 1 ? th.ringAlt : "transparent");
+          const tipTitle = `นวางค์ราศี${RASHIS[navRashiIdx].th} (เลข ${navRashiIdx + 1})${isVargottama ? " ★ วรโคตม" : ""}`;
+          const tipDesc = [
+            `นวางค์ที่ ${navInRashi}/9 ของราศี${RASHIS[rashiIdx].th} (${formatFullDeg(lon0)}–${formatFullDeg(lon1)})`,
+            `ตรงกับนักษัตร ${NAKSHATRAS[nakIdx].num}. ${NAKSHATRAS[nakIdx].th} บาท ${pada}`
+          ];
+          if (occ) {
+            tipDesc.push(`ดาวสถิต: ${occ.map((b) => `${b.symbol}${b.nameTh}`).join(", ")}`);
+          }
+
+          svg.push(`<path class="dial-tip" data-title="${escapeAttr(tipTitle)}" data-lines="${escapeAttr(tipDesc.join("|"))}" d="${annularSectorPath(CX_D, CY_D, R_NAV_IN, R_RASHI_IN, lon0, lon1)}" fill="${fill}" stroke="${th.stroke}" stroke-width="0.65" />`);
+
+          // Vargottama inner accent arc
+          if (isVargottama) {
+            const pA = chakraPolar(CX_D, CY_D, R_NAV_IN + 1.5, lon0);
+            const pB = chakraPolar(CX_D, CY_D, R_NAV_IN + 1.5, lon1);
+            svg.push(`<path d="M ${pA.x.toFixed(1)} ${pA.y.toFixed(1)} A ${R_NAV_IN + 1.5} ${R_NAV_IN + 1.5} 0 0 0 ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}" fill="none" stroke="${th.vargottamaStroke}" stroke-width="2.4" pointer-events="none" />`);
+          }
+
+          // Navamsa Rashi number (1..12) tangent upright
+          const pNum = chakraPolar(CX_D, CY_D, (R_NAV_IN + R_RASHI_IN) / 2, midLon);
+          const rad = pNum.svgDeg * DEG2RAD;
+          const rot = Math.sin(rad) > 0 ? pNum.svgDeg - 90 : pNum.svgDeg + 90;
+          svg.push(`<text x="${pNum.x.toFixed(1)}" y="${pNum.y.toFixed(1)}" transform="rotate(${rot.toFixed(2)},${pNum.x.toFixed(1)},${pNum.y.toFixed(1)})" text-anchor="middle" dominant-baseline="central" fill="${occ ? th.rashiText : th.navText}" font-size="9.5" font-weight="${occ ? "700" : "500"}" pointer-events="none">${navRashiIdx + 1}</text>`);
+        }
+
+        // 5. Rashi Outer Ring (12 sectors: R_RASHI_IN .. R_RASHI_OUT) + Degree Scale (R_RASHI_OUT .. R_TICK_OUT)
+        for (let r = 0; r < 12; r++) {
+          const lon0 = r * 30;
+          const lon1 = (r + 1) * 30;
+          const midLon = lon0 + 15;
+          const rashi = RASHIS[r];
+
+          const tipTitle = `ราศี${rashi.th} (${rashi.en}) · ลำดับ ${r + 1}`;
+          const tipDesc = `องศานิรายนะ ${lon0}° – ${lon1}°`;
+          svg.push(`<path class="dial-tip" data-title="${escapeAttr(tipTitle)}" data-lines="${escapeAttr(tipDesc)}" d="${annularSectorPath(CX_D, CY_D, R_RASHI_IN, R_RASHI_OUT, lon0, lon1)}" fill="${r % 2 === 1 ? th.ringAlt : "transparent"}" stroke="${th.stroke}" stroke-width="0.9" />`);
+
+          const pR = chakraPolar(CX_D, CY_D, (R_RASHI_IN + R_RASHI_OUT) / 2, midLon);
+          const rad = pR.svgDeg * DEG2RAD;
+          const rot = Math.sin(rad) > 0 ? pR.svgDeg - 90 : pR.svgDeg + 90;
+          svg.push(`<text x="${pR.x.toFixed(1)}" y="${pR.y.toFixed(1)}" transform="rotate(${rot.toFixed(2)},${pR.x.toFixed(1)},${pR.y.toFixed(1)})" text-anchor="middle" dominant-baseline="central" fill="${th.rashiText}" font-size="13.5" font-weight="700" pointer-events="none">${rashi.th}</text>`);
+        }
+
+        // 1° / 5° / 10° Degree Ticks & Bold 30° Rashi Boundary Dividers
+        for (let deg = 0; deg < 360; deg++) {
+          const is30 = deg % 30 === 0;
+          const is10 = deg % 10 === 0;
+          const is5 = deg % 5 === 0;
+          const rInner = is30 ? R_NAK_IN : (is10 ? R_RASHI_OUT - 1 : (is5 ? R_RASHI_OUT + 2 : R_RASHI_OUT + 4.5));
+          const rOuter = is30 ? R_TICK_OUT + 10 : R_TICK_OUT;
+          const pA = chakraPolar(CX_D, CY_D, rInner, deg);
+          const pB = chakraPolar(CX_D, CY_D, rOuter, deg);
+          svg.push(`<line x1="${pA.x.toFixed(1)}" y1="${pA.y.toFixed(1)}" x2="${pB.x.toFixed(1)}" y2="${pB.y.toFixed(1)}" stroke="${is30 ? th.rashiStroke : th.tick}" stroke-width="${is30 ? 1.6 : (is10 ? 1.1 : 0.6)}" pointer-events="none" />`);
+        }
+
+        // 6. Outer Planet & Lagna Degree Callouts (outside R_TICK_OUT)
+        if (opts.showOuterPlanets) {
+          const callouts = resolveCalloutAngles(ephem.bodies, 11);
+          callouts.forEach(({ body: b, dispLon }, idx) => {
+            const trueLon = b.vedic.sidereal;
+            const pRim = chakraPolar(CX_D, CY_D, R_TICK_OUT, trueLon);
+            const pTrueTick = chakraPolar(CX_D, CY_D, R_RASHI_IN, trueLon);
+            const rBadge = idx % 2 === 0 ? 344 : 368;
+            const pBadge = chakraPolar(CX_D, CY_D, rBadge, dispLon);
+            const pText = chakraPolar(CX_D, CY_D, rBadge + 18, dispLon);
+
+            const col = opts.isNight ? th.textMain : b.color;
+            const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+            const degOnly = `${String(Math.floor(b.vedic.degInRashi)).padStart(2, "0")}°${String(Math.round((b.vedic.degInRashi % 1) * 60) % 60).padStart(2, "0")}'`;
+
+            // Leader line from true degree on rim to badge
+            svg.push(`<line x1="${pTrueTick.x.toFixed(1)}" y1="${pTrueTick.y.toFixed(1)}" x2="${pRim.x.toFixed(1)}" y2="${pRim.y.toFixed(1)}" stroke="${col}" stroke-width="1" stroke-opacity="0.45" pointer-events="none" />`);
+            svg.push(`<line x1="${pRim.x.toFixed(1)}" y1="${pRim.y.toFixed(1)}" x2="${pBadge.x.toFixed(1)}" y2="${pBadge.y.toFixed(1)}" stroke="${col}" stroke-width="1.2" pointer-events="none" />`);
+            svg.push(`<circle cx="${pRim.x.toFixed(1)}" cy="${pRim.y.toFixed(1)}" r="2.6" fill="${col}" pointer-events="none" />`);
+
+            const tipTitle = `${b.symbol} ${b.nameTh} (${b.nameEn})${retro}`;
+            const tipDesc = [
+              `ราศี: ${b.vedic.rashi.th} ${formatDMS(b.vedic.degInRashi)} (นิรายนะ ${b.vedic.sidereal.toFixed(2)}°)`,
+              `นักษัตร: ${b.vedic.nak.num}. ${b.vedic.nak.th} บาท ${b.vedic.pada}`,
+              `นวางค์: ราศี${b.vedic.navamsaRashi.th} (${b.vedic.navamsaInRashi}/9)${b.vedic.isVargottama ? " ★ วรโคตม" : ""}`
+            ].join("|");
+
+            svg.push(`
+              <g class="dial-tip" data-title="${escapeAttr(tipTitle)}" data-lines="${escapeAttr(tipDesc)}" style="cursor:pointer;">
+                <circle cx="${pBadge.x.toFixed(1)}" cy="${pBadge.y.toFixed(1)}" r="10.5" fill="${th.pinBg}" stroke="${col}" stroke-width="1.5" />
+                <text x="${pBadge.x.toFixed(1)}" y="${pBadge.y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" fill="${th.pinText}" font-size="10.5" font-weight="700">${b.symbol}</text>
+              </g>`);
+
+            const anchor = Math.cos((-75 - dispLon) * DEG2RAD) >= 0 ? "start" : "end";
+            const nudgeX = anchor === "start" ? 5 : -5;
+            svg.push(`<text x="${(pText.x + nudgeX).toFixed(1)}" y="${pText.y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="central" fill="${opts.isNight ? th.textMain : (opts.lightDial ? "#0f172a" : col)}" font-size="9.8" font-weight="600" pointer-events="none">${degOnly}${retro}</text>`);
+          });
+        }
+
+        // 7. Center Hub
+        const asc = ephem.bodies[0];
+        svg.push(`<circle cx="${CX_D}" cy="${CY_D}" r="${R_HUB}" fill="${th.hubBg}" stroke="${th.rashiStroke}" stroke-width="1.4" />`);
+        svg.push(`<text x="${CX_D}" y="${CY_D - 18}" text-anchor="middle" fill="${th.rashiText}" font-size="11" font-weight="700">จักรราศีนิรายนะ</text>`);
+        svg.push(`<text x="${CX_D}" y="${CY_D}" text-anchor="middle" fill="${th.textMain}" font-size="11" font-weight="600">ลั: ${asc.vedic.rashi.th} ${formatDMS(asc.vedic.degInRashi)}</text>`);
+        svg.push(`<text x="${CX_D}" y="${CY_D + 16}" text-anchor="middle" fill="${th.muted}" font-size="9.5">Ay: ${ephem.ayanamsa.toFixed(2)}°</text>`);
+        svg.push(`<text x="${CX_D}" y="${CY_D + 30}" text-anchor="middle" fill="${th.muted}" font-size="9">${ephem.ayanamsaMode.toUpperCase()}</text>`);
+
+        container.innerHTML = `<svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg"><g id="chakraZoomGroup">${svg.join("")}</g></svg>`;
+      }
+
+      function renderNavamsaSummary(container, ephem) {
+        container.innerHTML = ephem.bodies
+          .map((b) => {
+            const v = b.vedic;
+            const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu" ? "℞" : "";
+            const vargTag = v.isVargottama ? `<span class="vargottama-pill">วรโคตม</span>` : "";
+            return `
+              <div class="nav-card ${v.isVargottama ? "vargottama" : ""}">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="color:${b.color}; font-weight:700;">${b.symbol} ${b.nameTh}${retro}</span>
+                  <span style="font-size:11px; color:var(--muted);">${v.rashi.th} ${formatDMS(v.degInRashi)}</span>
+                </div>
+                <div style="font-size:11.5px; color:var(--text-strong);">
+                  นวางค์: <b>${v.navamsaRashi.th}</b> (${v.navamsaInRashi}/9)${vargTag}
+                </div>
+                <div style="font-size:11px; color:var(--muted);">
+                  ${v.nak.num}. ${v.nak.th} · บาท ${v.pada}
+                </div>
+              </div>`;
+          })
+          .join("");
+      }
+
+      // =========================================================================
+      // 5C. REALISTIC 3D MOON SHADER & PHASE DISPLAY
+      // =========================================================================
+      let cachedMoonAlbedo = null;
+
+      function getLunarAlbedo(size) {
+        if (cachedMoonAlbedo && cachedMoonAlbedo.size === size) return cachedMoonAlbedo.data;
+        const off = document.createElement("canvas");
+        off.width = size;
+        off.height = size;
+        const octx = off.getContext("2d");
+        const r = size / 2 - 4;
+        const cx = size / 2;
+        const cy = size / 2;
+
+        // Highland base tone
+        octx.fillStyle = "#d8d6cf";
+        octx.beginPath();
+        octx.arc(cx, cy, r, 0, Math.PI * 2);
+        octx.fill();
+
+        octx.save();
+        octx.beginPath();
+        octx.arc(cx, cy, r, 0, Math.PI * 2);
+        octx.clip();
+
+        // Major Lunar Maria (normalized coords [-1..1])
+        const maria = [
+          [-0.25, -0.32, 0.28, 0.24, -0.2, 0.45], // Mare Imbrium
+          [-0.50, -0.08, 0.25, 0.42, 0.15, 0.40], // Oceanus Procellarum
+          [0.14,  -0.30, 0.18, 0.16, 0.1,  0.42], // Mare Serenitatis
+          [0.32,  -0.06, 0.20, 0.18, -0.3, 0.40], // Mare Tranquillitatis
+          [0.54,  -0.25, 0.11, 0.10, 0.2,  0.38], // Mare Crisium
+          [0.45,   0.16, 0.15, 0.20, 0.2,  0.35], // Mare Fecunditatis
+          [0.24,   0.25, 0.12, 0.12, 0.0,  0.34], // Mare Nectaris
+          [-0.18,  0.30, 0.18, 0.16, 0.1,  0.32], // Mare Nubium
+          [-0.45,  0.34, 0.12, 0.11, -0.2, 0.34], // Mare Humorum
+          [0.02,  -0.65, 0.38, 0.09, 0.05, 0.30]  // Mare Frigoris
+        ];
+
+        for (const [mx, my, rx, ry, rot, op] of maria) {
+          octx.save();
+          octx.translate(cx + mx * r, cy + my * r);
+          octx.rotate(rot);
+          const g = octx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx, ry) * r);
+          g.addColorStop(0, `rgba(74, 78, 88, ${op})`);
+          g.addColorStop(0.7, `rgba(88, 92, 102, ${op * 0.7})`);
+          g.addColorStop(1, "rgba(110, 112, 118, 0)");
+          octx.fillStyle = g;
+          octx.scale(rx, ry);
+          octx.beginPath();
+          octx.arc(0, 0, r, 0, Math.PI * 2);
+          octx.fill();
+          octx.restore();
+        }
+
+        // Subtle deterministic craters & Tycho ray highlights
+        let seed = 4219;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        for (let i = 0; i < 65; i++) {
+          const ang = rand() * Math.PI * 2;
+          const dist = Math.sqrt(rand()) * r * 0.92;
+          const x = cx + Math.cos(ang) * dist;
+          const y = cy + Math.sin(ang) * dist;
+          const cr = 1.5 + rand() * 5.5;
+          octx.fillStyle = rand() > 0.5 ? "rgba(255,255,250,0.14)" : "rgba(60,64,72,0.14)";
+          octx.beginPath();
+          octx.arc(x, y, cr, 0, Math.PI * 2);
+          octx.fill();
+        }
+
+        // Bright Tycho & Copernicus ejecta spots
+        [[-0.12, 0.58, 0.14], [-0.26, -0.02, 0.11], [-0.52, -0.26, 0.08]].forEach(([bx, by, br]) => {
+          const x = cx + bx * r;
+          const y = cy + by * r;
+          const g = octx.createRadialGradient(x, y, 0, x, y, br * r);
+          g.addColorStop(0, "rgba(255, 255, 252, 0.42)");
+          g.addColorStop(1, "rgba(255, 255, 252, 0)");
+          octx.fillStyle = g;
+          octx.beginPath();
+          octx.arc(x, y, br * r, 0, Math.PI * 2);
+          octx.fill();
+        });
+
+        octx.restore();
+        const img = octx.getImageData(0, 0, size, size);
+        cachedMoonAlbedo = { size, data: img.data };
+        return img.data;
+      }
+
+      function renderMoonCanvas(md, isNight, useSkyTilt) {
+        const mCanvas = dom.moonCanvas;
+        const mCtx = mCanvas.getContext("2d");
+        const size = mCanvas.width;
+        const r = size / 2 - 4;
+        const cx = size / 2;
+        const cy = size / 2;
+
+        const albedo = getLunarAlbedo(size);
+        const outImg = mCtx.createImageData(size, size);
+        const out = outImg.data;
+
+        const phi = md.moonPhaseDeg * DEG2RAD;
+        const lx = Math.sin(phi);
+        const ly = 0;
+        const lz = -Math.cos(phi);
+        const tilt = useSkyTilt ? md.skyTiltRad : 0;
+        const cosT = Math.cos(tilt);
+        const sinT = Math.sin(tilt);
+
+        for (let py = 0; py < size; py++) {
+          const dy = py - cy;
+          for (let px = 0; px < size; px++) {
+            const dx = px - cx;
+            const idx = (py * size + px) * 4;
+            const d2 = dx * dx + dy * dy;
+            if (d2 > r * r) {
+              out[idx + 3] = 0;
+              continue;
+            }
+
+            // Anti-aliased limb edge
+            const dist = Math.sqrt(d2);
+            const edgeAlpha = dist > r - 1.2 ? Math.max(0, (r - dist) / 1.2) : 1;
+
+            // Rotate coordinates by -tilt to sample albedo consistently with sky orientation
+            const rx = dx * cosT + dy * sinT;
+            const ry = -dx * sinT + dy * cosT;
+            const sx = Math.max(0, Math.min(size - 1, Math.round(cx + rx)));
+            const sy = Math.max(0, Math.min(size - 1, Math.round(cy + ry)));
+            const sIdx = (sy * size + sx) * 4;
+
+            // Unit sphere normal (nx, ny, nz) in screen coordinates
+            const nx = dx / r;
+            const ny = dy / r;
+            const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+
+            // Rotate light vector by +tilt
+            const tlx = lx * cosT - ly * sinT;
+            const tly = lx * sinT + ly * cosT;
+            const tlz = lz;
+
+            const dot = nx * tlx + ny * tly + nz * tlz;
+            // Lommel-Seeliger + soft Lambert blend for realistic non-glossy Moon regolith
+            let shade;
+            if (dot > 0) {
+              const lommel = dot / (dot + nz * 0.55 + 0.08);
+              const lambert = Math.pow(dot, 0.72);
+              shade = 0.045 + 0.955 * (0.58 * lommel + 0.42 * lambert);
+            } else {
+              // Subtle Earthshine on night side (~4.5% fading softly across terminator)
+              shade = 0.045 * Math.max(0.5, 1 + dot * 0.45);
+            }
+
+            // Slight limb darkening
+            shade *= 0.86 + 0.14 * Math.pow(nz, 0.35);
+
+            if (isNight) {
+              const lum = Math.min(255, albedo[sIdx] * shade * 1.05);
+              out[idx] = lum;
+              out[idx + 1] = lum * 0.24;
+              out[idx + 2] = lum * 0.20;
+            } else {
+              out[idx] = Math.min(255, albedo[sIdx] * shade * 1.04);
+              out[idx + 1] = Math.min(255, albedo[sIdx + 1] * shade * 1.02);
+              out[idx + 2] = Math.min(255, albedo[sIdx + 2] * shade * 0.97);
+            }
+            out[idx + 3] = Math.round(255 * edgeAlpha);
+          }
+        }
+        mCtx.putImageData(outImg, 0, 0);
+      }
+
+      function renderMoonSection(ephem) {
+        const md = ephem.moonDetails;
+        const mb = md.moonBody;
+        renderMoonCanvas(md, state.isNight, dom.chkMoonSkyTilt.checked);
+
+        dom.moonVisualCaption.textContent = `${md.phaseInfo.ico} ${md.phaseInfo.th} (${md.phaseInfo.en})`;
+        dom.moonThaiTithi.textContent = `${md.thaiTithiText} · อายุจันทร์ ${md.ageDays.toFixed(2)} วัน`;
+
+        dom.moonIllumPct.textContent = `${md.illumPct.toFixed(1)}%`;
+        dom.moonIllumFill.style.width = `${md.illumPct.toFixed(1)}%`;
+        dom.moonMagText.textContent = `โชติมาตร (Mag): ${md.mag.toFixed(2)}`;
+        dom.moonPhaseAngleText.textContent = `มุมเฟส: ${md.phaseAngleDeg.toFixed(1)}° (ห่างอาทิตย์ ${md.moonPhaseDeg.toFixed(1)}°)`;
+
+        const horizonStatus = mb.alt >= 0 ? "เหนือขอบฟ้า" : "ใต้ขอบฟ้า";
+        const distNote = md.distKm < 363300 ? " (ใกล้โลก/Perigee)" : (md.distKm > 405000 ? " (ไกลโลก/Apogee)" : "");
+
+        dom.moonMetaGrid.innerHTML = `
+          <span class="k">ระยะห่างจากโลก:</span><span class="v">${Math.round(md.distKm).toLocaleString()} กม.${distNote}</span>
+          <span class="k">ตำแหน่งราศี:</span><span class="v">${mb.vedic.rashi.th} ${formatDMS(mb.vedic.degInRashi)} (นวางค์ ${mb.vedic.navamsaRashi.th})</span>
+          <span class="k">นักษัตร / บาท:</span><span class="v">${mb.vedic.nak.num}. ${mb.vedic.nak.th} (บาท ${mb.vedic.pada})</span>
+          <span class="k">มุมเงย / ทิศ:</span><span class="v">${mb.alt >= 0 ? "+" : ""}${mb.alt.toFixed(1)}° / ${mb.az.toFixed(1)}° (${horizonStatus})</span>
+        `;
+
+        dom.moonCycleGrid.innerHTML = md.phaseList8
+          .map((p, idx) => `
+            <div class="phase-chip ${idx === md.phaseIdx8 ? "is-current" : ""}">
+              <span class="ico">${p.ico}</span>
+              <span>${p.th}</span>
+              <span style="font-size:10px; opacity:0.75;">${p.en}</span>
+            </div>`)
+          .join("");
+      }
+
+      // =========================================================================
+      // 5D. HELIOCENTRIC SOLAR SYSTEM MAP & EARTH ANGLE LINES
+      // =========================================================================
+      let helioHitTargets = [];
+
+      function helioOrbitRadiusPx(au) {
+        if (au <= 0) return 0;
+        return 30 + 186 * Math.pow(au / 10.2, 0.42);
+      }
+
+      function helioPolarXY(cx, cy, r, siderealDeg) {
+        // Align with Thai Chakra dial: 0° Sidereal Aries at -75° SVG, increasing CCW
+        const rad = (-75 - siderealDeg) * DEG2RAD;
+        return {
+          x: cx + r * Math.cos(rad),
+          y: cy + r * Math.sin(rad)
+        };
+      }
+
+      function renderHelioCanvas(ephem, opts, isNight, view = { zoom: 1, panX: 0, panY: 0 }) {
+        const hCanvas = dom.helioCanvas;
+        const hCtx = hCanvas.getContext("2d");
+        const W_H = 560;
+        const H_H = 560;
+        const H_SCALE = hCanvas.width / W_H;
+        const CX_H = W_H / 2;
+        const CY_H = H_H / 2;
+        const R_ZOD_OUT = 252;
+        const R_ZOD_IN = 226;
+
+        const zoom = view.zoom || 1;
+        const panX = view.panX || 0;
+        const panY = view.panY || 0;
+        const invText = 1 / Math.pow(zoom, 0.65);
+        const invLine = 1 / Math.pow(zoom, 0.75);
+
+        helioHitTargets = [];
+        hCtx.setTransform(H_SCALE, 0, 0, H_SCALE, 0, 0);
+        hCtx.clearRect(0, 0, W_H, H_H);
+
+        const pal = getPalette(isNight);
+        const hd = ephem.helioData;
+
+        hCtx.save();
+        hCtx.translate(CX_H + panX, CY_H + panY);
+        hCtx.scale(zoom, zoom);
+        hCtx.translate(-CX_H, -CY_H);
+
+        // 1. Optional Outer 12 Sidereal Rashi Ring
+        if (opts.showZodiac) {
+          hCtx.save();
+          hCtx.strokeStyle = pal.grid;
+          hCtx.lineWidth = 1 * invLine;
+          hCtx.beginPath();
+          hCtx.arc(CX_H, CY_H, R_ZOD_OUT, 0, Math.PI * 2);
+          hCtx.arc(CX_H, CY_H, R_ZOD_IN, 0, Math.PI * 2);
+          hCtx.stroke();
+
+          hCtx.font = `bold ${(11 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+          hCtx.textAlign = "center";
+          hCtx.textBaseline = "middle";
+          for (let i = 0; i < 12; i++) {
+            const boundDeg = i * 30;
+            const pA = helioPolarXY(CX_H, CY_H, R_ZOD_IN, boundDeg);
+            const pB = helioPolarXY(CX_H, CY_H, R_ZOD_OUT, boundDeg);
+            hCtx.strokeStyle = pal.grid;
+            hCtx.beginPath();
+            hCtx.moveTo(pA.x, pA.y);
+            hCtx.lineTo(pB.x, pB.y);
+            hCtx.stroke();
+
+            const pMid = helioPolarXY(CX_H, CY_H, (R_ZOD_IN + R_ZOD_OUT) / 2, boundDeg + 15);
+            hCtx.fillStyle = pal.ecliptic;
+            hCtx.fillText(RASHIS[i].th, pMid.x, pMid.y);
+          }
+          hCtx.restore();
+        }
+
+        // 2. Orbit Rings for Earth + 5 Planets
+        hCtx.save();
+        for (const p of hd.planets) {
+          const rOrb = helioOrbitRadiusPx(p.helioDistAU);
+          hCtx.strokeStyle = p.key === "Earth" ? "rgba(46, 160, 67, 0.45)" : pal.grid;
+          hCtx.lineWidth = (p.key === "Earth" ? 1.4 : 0.9) * invLine;
+          hCtx.setLineDash(p.key === "Earth" ? [] : [4 * invLine, 4 * invLine]);
+          hCtx.beginPath();
+          hCtx.arc(CX_H, CY_H, rOrb, 0, Math.PI * 2);
+          hCtx.stroke();
+        }
+        hCtx.restore();
+
+        // Compute plotted positions for Earth, 5 Planets & Moon
+        const earthPos = helioPolarXY(CX_H, CY_H, helioOrbitRadiusPx(hd.earth.helioDistAU), hd.earth.helioVedic.sidereal);
+        const moonOrbitR = 21;
+        const moonPos = helioPolarXY(earthPos.x, earthPos.y, moonOrbitR, hd.moonBody.vedic.sidereal);
+
+        // Local Moon Orbit Ring around Earth
+        hCtx.save();
+        hCtx.strokeStyle = isNight ? "rgba(255, 160, 140, 0.45)" : "rgba(230, 237, 243, 0.35)";
+        hCtx.lineWidth = 1 * invLine;
+        hCtx.setLineDash([2 * invLine, 3 * invLine]);
+        hCtx.beginPath();
+        hCtx.arc(earthPos.x, earthPos.y, moonOrbitR, 0, Math.PI * 2);
+        hCtx.stroke();
+        hCtx.restore();
+
+        const planetPositions = hd.planets.slice(1).map((p) => ({
+          ...p,
+          pt: helioPolarXY(CX_H, CY_H, helioOrbitRadiusPx(p.helioDistAU), p.helioVedic.sidereal)
+        }));
+
+        // 3. Sightlines & Angles from Earth to Sun, Moon, and the 5 Planets
+        if (opts.showLines) {
+          const sunAngleCanvas = Math.atan2(CY_H - earthPos.y, CX_H - earthPos.x);
+
+          // Earth -> Sun baseline ray
+          hCtx.save();
+          hCtx.strokeStyle = pal.planetOverride || "#ffbe3d";
+          hCtx.lineWidth = 1.6 * invLine;
+          hCtx.beginPath();
+          hCtx.moveTo(earthPos.x, earthPos.y);
+          hCtx.lineTo(CX_H, CY_H);
+          hCtx.stroke();
+          hCtx.restore();
+
+          // Sightlines from Earth to Moon & 5 Planets + Angle Arcs around Earth
+          const targets = [
+            {
+              key: "Moon",
+              symbol: "☽",
+              color: isNight ? pal.text : "#e6edf3",
+              pt: moonPos,
+              angleDeg: moonDetailsAngleDeg(ephem),
+              arcR: 15
+            },
+            ...planetPositions.map((p, idx) => ({
+              key: p.key,
+              symbol: p.symbol,
+              color: pal.planetOverride || p.color,
+              pt: p.pt,
+              angleDeg: p.elongAbs,
+              arcR: 26 + idx * 4.5
+            }))
+          ];
+
+          targets.forEach((t) => {
+            hCtx.save();
+            hCtx.strokeStyle = t.color;
+            hCtx.globalAlpha = 0.65;
+            hCtx.lineWidth = 1.15 * invLine;
+            hCtx.setLineDash([4 * invLine, 3 * invLine]);
+            hCtx.beginPath();
+            hCtx.moveTo(earthPos.x, earthPos.y);
+            hCtx.lineTo(t.pt.x, t.pt.y);
+            hCtx.stroke();
+
+            // Angle arc around Earth from Sun baseline to this planet ray
+            const rayAngleCanvas = Math.atan2(t.pt.y - earthPos.y, t.pt.x - earthPos.x);
+            let diff = ((rayAngleCanvas - sunAngleCanvas + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            hCtx.setLineDash([]);
+            hCtx.globalAlpha = 0.45;
+            hCtx.beginPath();
+            hCtx.arc(earthPos.x, earthPos.y, t.arcR, sunAngleCanvas, sunAngleCanvas + diff, diff < 0);
+            hCtx.stroke();
+            hCtx.restore();
+
+            if (opts.showAngles && t.key !== "Moon") {
+              const midX = (earthPos.x + t.pt.x) / 2;
+              const midY = (earthPos.y + t.pt.y) / 2;
+              const lbl = `${t.angleDeg.toFixed(1)}°`;
+              hCtx.save();
+              hCtx.font = `bold ${(9.5 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+              const tw = hCtx.measureText(lbl).width + 6 * invText;
+              const thBox = 14 * invText;
+              hCtx.fillStyle = isNight ? "rgba(18, 3, 3, 0.88)" : "rgba(13, 17, 23, 0.88)";
+              hCtx.fillRect(midX - tw / 2, midY - thBox / 2, tw, thBox);
+              hCtx.fillStyle = t.color;
+              hCtx.textAlign = "center";
+              hCtx.textBaseline = "middle";
+              hCtx.fillText(lbl, midX, midY);
+              hCtx.restore();
+            }
+          });
+        }
+
+        // 4. Center Sun (☉)
+        hCtx.save();
+        const sunCol = pal.planetOverride || "#ffbe3d";
+        const sunGlowR = 20 * invText;
+        const sunGlow = hCtx.createRadialGradient(CX_H, CY_H, 2 * invText, CX_H, CY_H, sunGlowR);
+        sunGlow.addColorStop(0, sunCol);
+        sunGlow.addColorStop(1, "rgba(255, 190, 61, 0)");
+        hCtx.fillStyle = sunGlow;
+        hCtx.beginPath();
+        hCtx.arc(CX_H, CY_H, sunGlowR, 0, Math.PI * 2);
+        hCtx.fill();
+
+        hCtx.fillStyle = sunCol;
+        hCtx.beginPath();
+        hCtx.arc(CX_H, CY_H, 8.5 * invText, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.font = `bold ${(11 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+        hCtx.fillText("☉ อาทิตย์", CX_H + 12 * invText, CY_H + 4 * invText);
+        hCtx.restore();
+
+        helioHitTargets.push({
+          x: CX_H,
+          y: CY_H,
+          r: 14 * invText,
+          title: "☉ พระอาทิตย์ (ศูนย์กลางระบบสุริยะ)",
+          lines: [
+            `มองจากโลก: ราศี${hd.sunBody.vedic.rashi.th} ${formatDMS(hd.sunBody.vedic.degInRashi)}`,
+            `ระยะห่างจากโลก: ${hd.earth.helioDistAU.toFixed(4)} AU`
+          ]
+        });
+
+        // 5. Earth (🌍)
+        const earthCol = pal.planetOverride || "#2ea043";
+        hCtx.save();
+        hCtx.fillStyle = earthCol;
+        hCtx.beginPath();
+        hCtx.arc(earthPos.x, earthPos.y, 6 * invText, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.strokeStyle = "#ffffff";
+        hCtx.lineWidth = 1.2 * invLine;
+        hCtx.stroke();
+        hCtx.font = `bold ${(11 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+        hCtx.fillStyle = isNight ? pal.text : "#7ee787";
+        hCtx.fillText("โลก", earthPos.x + 8 * invText, earthPos.y - 6 * invText);
+        hCtx.restore();
+
+        helioHitTargets.push({
+          x: earthPos.x,
+          y: earthPos.y,
+          r: 12 * invText,
+          title: "🌍 โลก (Earth - จุดผู้สังเกต)",
+          lines: [
+            `พิกัดจาก ☉ (Helio): ราศี${hd.earth.helioVedic.rashi.th} ${formatDMS(hd.earth.helioVedic.degInRashi)} (${hd.earth.helioVedic.sidereal.toFixed(2)}°)`,
+            `ระยะห่างจากดวงอาทิตย์: ${hd.earth.helioDistAU.toFixed(4)} AU`
+          ]
+        });
+
+        // 6. Moon (☽)
+        const moonCol = pal.planetOverride || "#e6edf3";
+        hCtx.save();
+        hCtx.fillStyle = moonCol;
+        hCtx.beginPath();
+        hCtx.arc(moonPos.x, moonPos.y, 3.6 * invText, 0, Math.PI * 2);
+        hCtx.fill();
+        hCtx.font = `${(10 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+        hCtx.fillText("☽", moonPos.x + 6 * invText, moonPos.y + 3 * invText);
+        hCtx.restore();
+
+        const moonElong = moonDetailsAngleDeg(ephem);
+        helioHitTargets.push({
+          x: moonPos.x,
+          y: moonPos.y,
+          r: 10 * invText,
+          title: "☽ ดวงจันทร์ (โคจรรอบโลก)",
+          lines: [
+            `มุมห่างจาก ☉ (Elongation): ${moonElong.toFixed(1)}°`,
+            `พิกัดจากโลก: ราศี${hd.moonBody.vedic.rashi.th} ${formatDMS(hd.moonBody.vedic.degInRashi)}`,
+            `ระยะห่างจากโลก: ${Math.round(ephem.moonDetails.distKm).toLocaleString()} กม.`
+          ]
+        });
+
+        // 7. Five Planets (Mercury, Venus, Mars, Jupiter, Saturn)
+        for (const p of planetPositions) {
+          const col = pal.planetOverride || p.color;
+          hCtx.save();
+          hCtx.beginPath();
+          hCtx.arc(p.pt.x, p.pt.y, 7.5 * invText, 0, Math.PI * 2);
+          hCtx.fillStyle = col;
+          hCtx.globalAlpha = 0.25;
+          hCtx.fill();
+
+          hCtx.globalAlpha = 1;
+          hCtx.beginPath();
+          hCtx.arc(p.pt.x, p.pt.y, 4.6 * invText, 0, Math.PI * 2);
+          hCtx.fillStyle = col;
+          hCtx.fill();
+          hCtx.strokeStyle = "#090c12";
+          hCtx.lineWidth = 1 * invLine;
+          hCtx.stroke();
+
+          hCtx.font = `bold ${(11 * invText).toFixed(2)}px 'Segoe UI', sans-serif`;
+          hCtx.fillStyle = col;
+          hCtx.fillText(`${p.symbol} ${p.nameTh}`, p.pt.x + 8 * invText, p.pt.y + 4 * invText);
+          hCtx.restore();
+
+          helioHitTargets.push({
+            x: p.pt.x,
+            y: p.pt.y,
+            r: 13 * invText,
+            title: `${p.symbol} ${p.nameTh} (${p.nameEn})`,
+            lines: [
+              `มุมห่างจาก ☉ (มองจากโลก): ${p.elongAbs.toFixed(1)}° (${p.elongDir})`,
+              `เกณฑ์มุมกับ ☉: ${p.aspectLabel}`,
+              `พิกัดจาก ☉ (Helio): ราศี${p.helioVedic.rashi.th} ${formatDMS(p.helioVedic.degInRashi)}`,
+              `ระยะจาก ☉: ${p.helioDistAU.toFixed(3)} AU · จากโลก: ${p.geoDistAU.toFixed(3)} AU`
+            ]
+          });
+        }
+
+        hCtx.restore(); // End Camera Zoom & Pan
+      }
+
+      function moonDetailsAngleDeg(ephem) {
+        const ph = ephem.moonDetails.moonPhaseDeg;
+        return ph <= 180 ? ph : 360 - ph;
+      }
+
+      function renderHelioSection(ephem) {
+        const hd = ephem.helioData;
+        dom.helioEarthLabel.textContent = `โลกอยู่ที่ราศี${hd.earth.helioVedic.rashi.th} ${formatDMS(hd.earth.helioVedic.degInRashi)} (${hd.earth.helioDistAU.toFixed(4)} AU จาก ☉)`;
+
+        renderHelioOnly();
+
+        dom.helioTableBody.innerHTML = hd.rows
+          .map((r) => {
+            const helioStr = r.helioRashi
+              ? `${r.helioRashi.th} ${formatDMS(r.helioSidereal % 30)} (${r.helioSidereal.toFixed(1)}°)`
+              : "ศูนย์กลาง (0.00 AU)";
+            const distStr = `${r.helioDistAU.toFixed(3)} / ${r.geoDistAU.toFixed(3)}`;
+            const aspectHtml = r.aspectLabel !== "—"
+              ? `<span class="aspect-pill">${r.aspectLabel}</span>`
+              : `<span style="color:var(--muted);">—</span>`;
+            return `
+              <tr>
+                <td><span style="color:${r.color}; font-weight:600;">${r.symbol} ${r.nameTh}</span></td>
+                <td><b>${r.elongAbs.toFixed(1)}°</b> <span style="color:var(--muted); font-size:11px;">(${r.elongDir})</span></td>
+                <td>${aspectHtml}</td>
+                <td>${helioStr}</td>
+                <td>${distStr}</td>
+              </tr>`;
+          })
+          .join("");
+
+        dom.helioEarthMeta.innerHTML = `
+          <span class="k">🌍 พิกัดโลกจากดวงอาทิตย์:</span><span class="v">ราศี${hd.earth.helioVedic.rashi.th} ${formatDMS(hd.earth.helioVedic.degInRashi)} (${hd.earth.helioVedic.sidereal.toFixed(2)}°)</span>
+          <span class="k">ระยะโลก–ดวงอาทิตย์:</span><span class="v">${hd.earth.helioDistAU.toFixed(5)} AU (${Math.round(hd.earth.helioDistAU * 149597870.7).toLocaleString()} กม.)</span>
+        `;
+      }
+
+      // =========================================================================
+      // 6. DOM & APPLICATION STATE CONTROLLER
+      // =========================================================================
+      const dom = {
+        dtInput: document.getElementById("dtInput"),
+        tzSelect: document.getElementById("tzSelect"),
+        citySelect: document.getElementById("citySelect"),
+        latInput: document.getElementById("latInput"),
+        lonInput: document.getElementById("lonInput"),
+        ayanamsaSelect: document.getElementById("ayanamsaSelect"),
+        nowBtn: document.getElementById("nowBtn"),
+        playBtn: document.getElementById("playBtn"),
+        speedSelect: document.getElementById("speedSelect"),
+        stepBackDay: document.getElementById("stepBackDay"),
+        stepBackHr: document.getElementById("stepBackHr"),
+        stepFwdHr: document.getElementById("stepFwdHr"),
+        stepFwdDay: document.getElementById("stepFwdDay"),
+        homeLoeiBtn: document.getElementById("homeLoeiBtn"),
+        geoBtn: document.getElementById("geoBtn"),
+        nightBtn: document.getElementById("nightBtn"),
+        btnSouthChart: document.getElementById("btnSouthChart"),
+        btnNorthChart: document.getElementById("btnNorthChart"),
+        chkEcliptic: document.getElementById("chkEcliptic"),
+        chkLunarPath: document.getElementById("chkLunarPath"),
+        chkDiurnalPaths: document.getElementById("chkDiurnalPaths"),
+        chkConstellations: document.getElementById("chkConstellations"),
+        chkYogataras: document.getElementById("chkYogataras"),
+        chkStarLabels: document.getElementById("chkStarLabels"),
+        chkRashiLabels: document.getElementById("chkRashiLabels"),
+        chkBelowHorizon: document.getElementById("chkBelowHorizon"),
+        chkChakraPlanets: document.getElementById("chkChakraPlanets"),
+        chkChakraInner: document.getElementById("chkChakraInner"),
+        btnChakraTheme: document.getElementById("btnChakraTheme"),
+        btnExpandSky: document.getElementById("btnExpandSky"),
+        btnExpandChakra: document.getElementById("btnExpandChakra"),
+        btnSkyZoomIn: document.getElementById("btnSkyZoomIn"),
+        btnSkyZoomOut: document.getElementById("btnSkyZoomOut"),
+        btnSkyResetView: document.getElementById("btnSkyResetView"),
+        skyZoomLabel: document.getElementById("skyZoomLabel"),
+        btnSkyBoth: document.getElementById("btnSkyBoth"),
+        btnSkyZenith: document.getElementById("btnSkyZenith"),
+        btnSkyNadir: document.getElementById("btnSkyNadir"),
+        skyDualsGrid: document.getElementById("skyDualsGrid"),
+        skyZenithPane: document.getElementById("skyZenithPane"),
+        skyNadirPane: document.getElementById("skyNadirPane"),
+        btnChakraZoomIn: document.getElementById("btnChakraZoomIn"),
+        btnChakraZoomOut: document.getElementById("btnChakraZoomOut"),
+        btnChakraResetView: document.getElementById("btnChakraResetView"),
+        chakraZoomLabel: document.getElementById("chakraZoomLabel"),
+        btnHelioZoomIn: document.getElementById("btnHelioZoomIn"),
+        btnHelioZoomOut: document.getElementById("btnHelioZoomOut"),
+        btnHelioResetView: document.getElementById("btnHelioResetView"),
+        helioZoomLabel: document.getElementById("helioZoomLabel"),
+        appShell: document.querySelector(".app-shell"),
+        dialsPair: document.getElementById("dialsPair"),
+        skyCard: document.getElementById("skyCard"),
+        chakraCard: document.getElementById("chakraCard"),
+        chakraDialWrap: document.getElementById("chakraDialWrap"),
+        navamsaSummaryList: document.getElementById("navamsaSummaryList"),
+        moonCanvas: document.getElementById("moonCanvas"),
+        chkMoonSkyTilt: document.getElementById("chkMoonSkyTilt"),
+        moonVisualCaption: document.getElementById("moonVisualCaption"),
+        moonThaiTithi: document.getElementById("moonThaiTithi"),
+        moonIllumPct: document.getElementById("moonIllumPct"),
+        moonIllumFill: document.getElementById("moonIllumFill"),
+        moonMagText: document.getElementById("moonMagText"),
+        moonPhaseAngleText: document.getElementById("moonPhaseAngleText"),
+        moonMetaGrid: document.getElementById("moonMetaGrid"),
+        moonCycleGrid: document.getElementById("moonCycleGrid"),
+        helioCanvas: document.getElementById("helioCanvas"),
+        chkHelioLines: document.getElementById("chkHelioLines"),
+        chkHelioAngles: document.getElementById("chkHelioAngles"),
+        chkHelioZodiac: document.getElementById("chkHelioZodiac"),
+        helioEarthLabel: document.getElementById("helioEarthLabel"),
+        helioTableBody: document.getElementById("helioTableBody"),
+        helioEarthMeta: document.getElementById("helioEarthMeta"),
+        engineBadge: document.getElementById("engineBadge"),
+        ayanamsaBadge: document.getElementById("ayanamsaBadge"),
+        lstBadge: document.getElementById("lstBadge"),
+        skyTimeLabel: document.getElementById("skyTimeLabel"),
+        chartContainer: document.getElementById("chartContainer"),
+        astroMetaBox: document.getElementById("astroMetaBox"),
+        starList: document.getElementById("starList"),
+        ephemTableBody: document.getElementById("ephemTableBody"),
+        ayanamsaDetailLabel: document.getElementById("ayanamsaDetailLabel"),
+        tooltip: document.getElementById("skyTooltip")
+      };
+
+      const state = {
+        utcDate: new Date(),
+        tzOffsetHours: 7,
+        latDeg: 13.7563,
+        lonDeg: 100.5018,
+        ayanamsaMode: "lahiri",
+        chartStyle: "south",
+        skyMode: "both",
+        expandedDial: null,
+        lightDial: false,
+        isNight: false,
+        playing: false,
+        lastFrameTs: 0,
+        lastEphemeris: null
+      };
+
+      function formatDateTimeLocal(utcDate, tzHours) {
+        const shifted = new Date(utcDate.getTime() + tzHours * 3600 * 1000);
+        const yyyy = shifted.getUTCFullYear();
+        const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+        const dd = String(shifted.getUTCDate()).padStart(2, "0");
+        const hh = String(shifted.getUTCHours()).padStart(2, "0");
+        const mi = String(shifted.getUTCMinutes()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}T${hh}:${mi}`;
+      }
+
+      function parseDateTimeLocalToUTC(str, tzHours) {
+        if (!str) return new Date();
+        const [datePart, timePart] = str.split("T");
+        const [y, m, d] = datePart.split("-").map(Number);
+        const [hh, mm] = (timePart || "00:00").split(":").map(Number);
+        const utcMs = Date.UTC(y, m - 1, d, hh, mm, 0) - tzHours * 3600 * 1000;
+        return new Date(utcMs);
+      }
+
+      function formatReadableLocal(utcDate, tzHours) {
+        const shifted = new Date(utcDate.getTime() + tzHours * 3600 * 1000);
+        const yyyy = shifted.getUTCFullYear();
+        const mm = String(shifted.getUTCMonth() + 1).padStart(2, "0");
+        const dd = String(shifted.getUTCDate()).padStart(2, "0");
+        const hh = String(shifted.getUTCHours()).padStart(2, "0");
+        const mi = String(shifted.getUTCMinutes()).padStart(2, "0");
+        const sign = tzHours >= 0 ? "+" : "";
+        return `${yyyy}-${mm}-${dd} ${hh}:${mi} (UTC${sign}${tzHours})`;
+      }
+
+      function syncInputsFromState() {
+        dom.dtInput.value = formatDateTimeLocal(state.utcDate, state.tzOffsetHours);
+        dom.latInput.value = Number(state.latDeg.toFixed(6));
+        dom.lonInput.value = Number(state.lonDeg.toFixed(6));
+      }
+
+      function renderTable(ephem) {
+        dom.ephemTableBody.innerHTML = ephem.bodies
+          .map((b) => {
+            const retro = b.retrograde && b.key !== "Rahu" && b.key !== "Ketu"
+              ? `<span class="retro-tag" title="โคจรพักร์ (Retrograde)">℞</span>`
+              : "";
+            const altStr = `${b.alt >= 0 ? "+" : ""}${b.alt.toFixed(1)}°`;
+            const azStr = `${b.az.toFixed(1)}°`;
+            const horizonColor = b.alt >= 0 ? "var(--gold)" : "var(--muted)";
+            return `
+              <tr>
+                <td><span style="color:${b.color}; font-weight:600;">${b.symbol} ${b.nameTh}</span>${retro} <span style="color:var(--muted); font-size:11px;">(${b.nameEn.split(" ")[0]})</span></td>
+                <td>${formatFullDeg(b.vedic.tropical)}</td>
+                <td style="color:var(--text-strong);">${formatFullDeg(b.vedic.sidereal)}</td>
+                <td>${b.vedic.rashi.th} ${formatDMS(b.vedic.degInRashi)}</td>
+                <td>${b.vedic.nak.num}. ${b.vedic.nak.th} <span style="color:var(--muted); font-size:11px;">(${b.vedic.nak.lord})</span></td>
+                <td>${b.vedic.pada}</td>
+                <td>${b.vedic.navamsaRashi.th} <span style="color:var(--muted); font-size:11px;">(${b.vedic.navamsaInRashi}/9)</span>${b.vedic.isVargottama ? `<span class="vargottama-pill">วรโคตม</span>` : ""}</td>
+                <td style="color:${horizonColor};">${altStr} / ${azStr}</td>
+              </tr>`;
+          })
+          .join("");
+      }
+
+      function renderMetaAndStars(ephem) {
+        const byKey = (k) => ephem.bodies.find((b) => b.key === k);
+        const asc = byKey("Asc");
+        const dsc = byKey("Dsc");
+        const mc  = byKey("MC");
+        const ic  = byKey("IC");
+        const sun = byKey("Sun");
+        const moon = byKey("Moon");
+
+        dom.astroMetaBox.innerHTML = `
+          <span class="k">Julian Date:</span><span class="v">${ephem.jd.toFixed(5)}</span>
+          <span class="k">เวลาดาราคติ (LST):</span><span class="v">${formatHoursHMS(ephem.lstHours)}</span>
+          <span class="k">อายนางศะ (${ephem.ayanamsaMode.toUpperCase()}):</span><span class="v">${ephem.ayanamsa.toFixed(4)}°</span>
+          <span class="k">ลัคนา (Asc · ภพ 1):</span><span class="v">${asc.vedic.rashi.th} ${formatDMS(asc.vedic.degInRashi)} · ${asc.vedic.nak.th}</span>
+          <span class="k">อัสตลัคน์ (Dsc · ภพ 7):</span><span class="v">${dsc.vedic.rashi.th} ${formatDMS(dsc.vedic.degInRashi)} · ${dsc.vedic.nak.th}</span>
+          <span class="k">มัธยลัคน์ (MC · ภพ 10):</span><span class="v">${mc.vedic.rashi.th} ${formatDMS(mc.vedic.degInRashi)} (Alt +${mc.alt.toFixed(1)}°)</span>
+          <span class="k">ปาตาลลัคน์ (IC · ภพ 4):</span><span class="v">${ic.vedic.rashi.th} ${formatDMS(ic.vedic.degInRashi)} (Alt ${ic.alt.toFixed(1)}°)</span>
+          <span class="k">อาทิตย์ / จันทร์:</span><span class="v">${sun.vedic.rashi.th} ${formatDMS(sun.vedic.degInRashi)} · ${moon.vedic.nak.th} (บาท ${moon.vedic.pada})</span>
+        `;
+
+        dom.starList.innerHTML = ephem.yogataras
+          .map((s) => {
+            const cls = s.alt >= 0 ? "above" : "below";
+            return `
+              <div class="star-row ${cls}">
+                <span>${s.nakNum}. ${s.name} <span style="opacity:0.75;">(${s.iau.split(" (")[0]})</span></span>
+                <span>Alt ${s.alt.toFixed(1)}° · Az ${s.az.toFixed(0)}°</span>
+              </div>`;
+          })
+          .join("");
+      }
+
+      function updateAll() {
+        const ephem = buildEphemerisData(
+          state.utcDate,
+          state.latDeg,
+          state.lonDeg,
+          state.ayanamsaMode
+        );
+        state.lastEphemeris = ephem;
+
+        // Top badges
+        if (ephem.useAstroEngine) {
+          dom.engineBadge.textContent = "Engine: astronomy-engine (CDN)";
+          dom.engineBadge.className = "badge ok";
+        } else {
+          dom.engineBadge.textContent = "Engine: Pure JS Fallback (Offline)";
+          dom.engineBadge.className = "badge warn";
+        }
+        dom.ayanamsaBadge.textContent = `Ayanamsa (${ephem.ayanamsaMode.toUpperCase()}): ${ephem.ayanamsa.toFixed(3)}°`;
+        dom.lstBadge.textContent = `LST: ${formatHoursHMS(ephem.lstHours)}`;
+
+        const localLabel = formatReadableLocal(state.utcDate, state.tzOffsetHours);
+        dom.skyTimeLabel.textContent = `${localLabel} · UTC: ${state.utcDate.toISOString().slice(0, 16).replace("T", " ")}`;
+        dom.ayanamsaDetailLabel.textContent = `ระบบ ${ephem.ayanamsaMode.toUpperCase()} (${ephem.ayanamsa.toFixed(4)}°) · Δε ${ephem.obliquity.toFixed(4)}°`;
+
+        // 1) Sky Map Canvas
+        renderSkyOnly();
+
+        // 2) Jyotish Chart (South or North)
+        if (state.chartStyle === "south") {
+          renderSouthIndianChart(dom.chartContainer, ephem, localLabel);
+        } else {
+          renderNorthIndianChart(dom.chartContainer, ephem);
+        }
+
+        // 3) Meta, 27 Yogataras list & Summary Table
+        renderMetaAndStars(ephem);
+        renderTable(ephem);
+
+        // 4) Thai Astrological Dial (Rashi + Navamsa 108 + Nakshatra 27)
+        dom.chakraDialWrap.classList.toggle("light-dial", state.lightDial && !state.isNight);
+        renderChakraDial(dom.chakraDialWrap, ephem, {
+          lightDial: state.lightDial,
+          isNight: state.isNight,
+          showOuterPlanets: dom.chkChakraPlanets.checked,
+          showInnerPlanets: dom.chkChakraInner.checked
+        });
+        applyChakraTransform();
+        renderNavamsaSummary(dom.navamsaSummaryList, ephem);
+
+        // 5) Bottom Moon Illumination & 3D Phase Visual
+        renderMoonSection(ephem);
+
+        // 6) Heliocentric Map (Sun-centered + Earth Angle Lines)
+        renderHelioSection(ephem);
+      }
+
+      // =========================================================================
+      // 7. EVENT LISTENERS & ANIMATION LOOP
+      // =========================================================================
+      dom.dtInput.addEventListener("change", () => {
+        state.utcDate = parseDateTimeLocalToUTC(dom.dtInput.value, state.tzOffsetHours);
+        updateAll();
+      });
+
+      dom.tzSelect.addEventListener("change", () => {
+        state.tzOffsetHours = parseFloat(dom.tzSelect.value);
+        syncInputsFromState();
+        updateAll();
+      });
+
+      dom.citySelect.addEventListener("change", () => {
+        const val = dom.citySelect.value;
+        if (val === "custom") return;
+        const [lat, lon, tz] = val.split(",").map(Number);
+        state.latDeg = lat;
+        state.lonDeg = lon;
+        state.tzOffsetHours = tz;
+        dom.tzSelect.value = String(tz);
+        syncInputsFromState();
+        updateAll();
+      });
+
+      dom.homeLoeiBtn.addEventListener("click", () => {
+        const preset = "17.59814778307848,101.72139578622956,7";
+        dom.citySelect.value = preset;
+        dom.citySelect.dispatchEvent(new Event("change"));
+      });
+
+      const onCoordEdit = () => {
+        const lat = parseFloat(dom.latInput.value);
+        const lon = parseFloat(dom.lonInput.value);
+        if (!Number.isNaN(lat)) state.latDeg = Math.max(-89.9, Math.min(89.9, lat));
+        if (!Number.isNaN(lon)) state.lonDeg = Math.max(-180, Math.min(180, lon));
+        dom.citySelect.value = "custom";
+        updateAll();
+      };
+      dom.latInput.addEventListener("change", onCoordEdit);
+      dom.lonInput.addEventListener("change", onCoordEdit);
+
+      dom.ayanamsaSelect.addEventListener("change", () => {
+        state.ayanamsaMode = dom.ayanamsaSelect.value;
+        updateAll();
+      });
+
+      dom.nowBtn.addEventListener("click", () => {
+        state.utcDate = new Date();
+        syncInputsFromState();
+        updateAll();
+      });
+
+      function stepTimeMs(deltaMs) {
+        state.utcDate = new Date(state.utcDate.getTime() + deltaMs);
+        syncInputsFromState();
+        updateAll();
+      }
+      dom.stepBackDay.addEventListener("click", () => stepTimeMs(-86400 * 1000));
+      dom.stepBackHr.addEventListener("click", () => stepTimeMs(-3600 * 1000));
+      dom.stepFwdHr.addEventListener("click", () => stepTimeMs(3600 * 1000));
+      dom.stepFwdDay.addEventListener("click", () => stepTimeMs(86400 * 1000));
+
+      function tickPlay(ts) {
+        if (!state.playing) return;
+        if (!state.lastFrameTs) state.lastFrameTs = ts;
+        const dtSec = Math.min(0.25, (ts - state.lastFrameTs) / 1000);
+        if (dtSec >= 0.08) {
+          const speed = parseFloat(dom.speedSelect.value);
+          state.utcDate = new Date(state.utcDate.getTime() + dtSec * speed * 1000);
+          state.lastFrameTs = ts;
+          dom.dtInput.value = formatDateTimeLocal(state.utcDate, state.tzOffsetHours);
+          updateAll();
+        }
+        requestAnimationFrame(tickPlay);
+      }
+
+      dom.playBtn.addEventListener("click", () => {
+        state.playing = !state.playing;
+        dom.playBtn.textContent = state.playing ? "⏸ หยุดเวลา" : "▶ เล่นเวลา";
+        dom.playBtn.classList.toggle("active", state.playing);
+        if (state.playing) {
+          state.lastFrameTs = 0;
+          requestAnimationFrame(tickPlay);
+        }
+      });
+
+      dom.geoBtn.addEventListener("click", () => {
+        if (!navigator.geolocation) {
+          alert("เบราว์เซอร์นี้ไม่รองรับ Geolocation API");
+          return;
+        }
+        dom.geoBtn.textContent = "กำลังค้นหา...";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            state.latDeg = pos.coords.latitude;
+            state.lonDeg = pos.coords.longitude;
+            dom.citySelect.value = "custom";
+            dom.geoBtn.textContent = "📍 ตำแหน่งฉัน";
+            syncInputsFromState();
+            updateAll();
+          },
+          (err) => {
+            dom.geoBtn.textContent = "📍 ตำแหน่งฉัน";
+            alert("ไม่สามารถดึงตำแหน่งได้: " + err.message);
+          },
+          { timeout: 8000 }
+        );
+      });
+
+      dom.nightBtn.addEventListener("click", () => {
+        state.isNight = !state.isNight;
+        document.body.classList.toggle("night-vision", state.isNight);
+        dom.nightBtn.classList.toggle("active", state.isNight);
+        updateAll();
+      });
+
+      dom.btnSouthChart.addEventListener("click", () => {
+        state.chartStyle = "south";
+        dom.btnSouthChart.classList.add("active");
+        dom.btnNorthChart.classList.remove("active");
+        updateAll();
+      });
+
+      dom.btnNorthChart.addEventListener("click", () => {
+        state.chartStyle = "north";
+        dom.btnNorthChart.classList.add("active");
+        dom.btnSouthChart.classList.remove("active");
+        updateAll();
+      });
+
+      [
+        dom.chkEcliptic,
+        dom.chkLunarPath,
+        dom.chkDiurnalPaths,
+        dom.chkConstellations,
+        dom.chkYogataras,
+        dom.chkStarLabels,
+        dom.chkRashiLabels,
+        dom.chkBelowHorizon,
+        dom.chkChakraPlanets,
+        dom.chkChakraInner,
+        dom.chkMoonSkyTilt,
+        dom.chkHelioLines,
+        dom.chkHelioAngles,
+        dom.chkHelioZodiac
+      ].forEach((chk) => chk.addEventListener("change", updateAll));
+
+      dom.btnChakraTheme.addEventListener("click", () => {
+        state.lightDial = !state.lightDial;
+        dom.btnChakraTheme.textContent = state.lightDial ? "🌙 ธีมมืด (ตามระบบ)" : "☀️ ธีมสว่าง (แบบปฏิทิน)";
+        dom.btnChakraTheme.classList.toggle("active", state.lightDial);
+        updateAll();
+      });
+
+      function setExpandedDial(target) {
+        const next = state.expandedDial === target ? null : target;
+        state.expandedDial = next;
+
+        const hasExpanded = next !== null;
+        dom.appShell.classList.toggle("full-width-active", hasExpanded);
+        dom.dialsPair.classList.toggle("has-expanded", hasExpanded);
+
+        const skyExpanded = next === "sky";
+        const chakraExpanded = next === "chakra";
+
+        dom.skyCard.classList.toggle("is-expanded", skyExpanded);
+        dom.chakraCard.classList.toggle("is-expanded", chakraExpanded);
+
+        dom.btnExpandSky.classList.toggle("active", skyExpanded);
+        dom.btnExpandSky.textContent = skyExpanded ? "🗗 ย่อกลับคู่กัน" : "⛶ ขยายเต็มจอ";
+
+        dom.btnExpandChakra.classList.toggle("active", chakraExpanded);
+        dom.btnExpandChakra.textContent = chakraExpanded ? "🗗 ย่อกลับคู่กัน" : "⛶ ขยายเต็มจอ";
+      }
+
+      dom.btnExpandSky.addEventListener("click", () => setExpandedDial("sky"));
+      dom.btnExpandChakra.addEventListener("click", () => setExpandedDial("chakra"));
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && state.expandedDial) {
+          setExpandedDial(null);
+        }
+      });
+
+      function showTooltip(clientX, clientY, title, lines) {
+        dom.tooltip.innerHTML = `
+          <div style="font-weight:700; color:var(--gold); margin-bottom:3px;">${title}</div>
+          ${lines.map((l) => `<div>${l}</div>`).join("")}
+        `;
+        dom.tooltip.style.display = "block";
+        dom.tooltip.style.left = `${Math.min(window.innerWidth - 270, clientX + 14)}px`;
+        dom.tooltip.style.top = `${Math.min(window.innerHeight - 130, clientY + 14)}px`;
+      }
+
+      function getSkyLayers() {
+        return {
+          ecliptic: dom.chkEcliptic.checked,
+          lunarPath: dom.chkLunarPath.checked,
+          diurnalPaths: dom.chkDiurnalPaths.checked,
+          constellations: dom.chkConstellations.checked,
+          yogataras: dom.chkYogataras.checked,
+          starLabels: dom.chkStarLabels.checked,
+          rashiLabels: dom.chkRashiLabels.checked,
+          belowHorizon: dom.chkBelowHorizon.checked
+        };
+      }
+
+      function createPanZoom({ el, logicalSize, maxPanRadius, btnIn, btnOut, btnReset, labelEl, defaultCursor, onViewChange, onHover }) {
+        const half = logicalSize / 2;
+        const v = { zoom: 1, panX: 0, panY: 0, dragging: false, dragStartX: 0, dragStartY: 0, panStartX: 0, panStartY: 0 };
+
+        function clampPan() {
+          if (v.zoom <= 1) {
+            v.panX = 0;
+            v.panY = 0;
+            return;
+          }
+          const maxPan = maxPanRadius * (v.zoom - 1) + half * 0.14;
+          v.panX = Math.max(-maxPan, Math.min(maxPan, v.panX));
+          v.panY = Math.max(-maxPan, Math.min(maxPan, v.panY));
+        }
+
+        function updateUI() {
+          if (labelEl) labelEl.textContent = `${v.zoom.toFixed(1)}×`;
+          el.style.cursor = v.dragging ? "grabbing" : (v.zoom > 1 ? "grab" : defaultCursor);
+        }
+
+        function toLogical(clientX, clientY) {
+          const rect = el.getBoundingClientRect();
+          return {
+            mx: ((clientX - rect.left) * logicalSize) / rect.width,
+            my: ((clientY - rect.top) * logicalSize) / rect.height
+          };
+        }
+
+        function setZoom(newZoom, focusX = half, focusY = half) {
+          const clamped = Math.max(1, Math.min(5, newZoom));
+          if (clamped === v.zoom) return;
+          const worldX = (focusX - half - v.panX) / v.zoom + half;
+          const worldY = (focusY - half - v.panY) / v.zoom + half;
+          v.zoom = clamped;
+          v.panX = focusX - half - (worldX - half) * clamped;
+          v.panY = focusY - half - (worldY - half) * clamped;
+          clampPan();
+          updateUI();
+          onViewChange(v);
+        }
+
+        function reset() {
+          v.zoom = 1;
+          v.panX = 0;
+          v.panY = 0;
+          updateUI();
+          onViewChange(v);
+        }
+
+        if (btnIn) btnIn.addEventListener("click", () => setZoom(v.zoom * 1.35));
+        if (btnOut) btnOut.addEventListener("click", () => setZoom(v.zoom / 1.35));
+        if (btnReset) btnReset.addEventListener("click", reset);
+
+        el.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const { mx, my } = toLogical(e.clientX, e.clientY);
+          setZoom(v.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18), mx, my);
+        }, { passive: false });
+
+        el.addEventListener("dblclick", (e) => {
+          const { mx, my } = toLogical(e.clientX, e.clientY);
+          if (v.zoom >= 3.5) reset();
+          else setZoom(v.zoom * 1.6, mx, my);
+        });
+
+        el.addEventListener("mousedown", (e) => {
+          if (v.zoom <= 1 || e.button !== 0) return;
+          const { mx, my } = toLogical(e.clientX, e.clientY);
+          v.dragging = true;
+          v.dragStartX = mx;
+          v.dragStartY = my;
+          v.panStartX = v.panX;
+          v.panStartY = v.panY;
+          dom.tooltip.style.display = "none";
+          updateUI();
+        });
+
+        window.addEventListener("mouseup", () => {
+          if (!v.dragging) return;
+          v.dragging = false;
+          updateUI();
+        });
+
+        el.addEventListener("mousemove", (e) => {
+          const { mx, my } = toLogical(e.clientX, e.clientY);
+          if (v.dragging) {
+            v.panX = v.panStartX + (mx - v.dragStartX);
+            v.panY = v.panStartY + (my - v.dragStartY);
+            clampPan();
+            updateUI();
+            onViewChange(v);
+            return;
+          }
+          const wx = (mx - half - v.panX) / v.zoom + half;
+          const wy = (my - half - v.panY) / v.zoom + half;
+          onHover(wx, wy, e);
+        });
+
+        el.addEventListener("mouseleave", () => {
+          dom.tooltip.style.display = "none";
+        });
+
+        el.addEventListener("touchstart", (e) => {
+          if (v.zoom <= 1 || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          const { mx, my } = toLogical(t.clientX, t.clientY);
+          v.dragging = true;
+          v.dragStartX = mx;
+          v.dragStartY = my;
+          v.panStartX = v.panX;
+          v.panStartY = v.panY;
+        }, { passive: true });
+
+        el.addEventListener("touchmove", (e) => {
+          if (!v.dragging || e.touches.length !== 1) return;
+          e.preventDefault();
+          const t = e.touches[0];
+          const { mx, my } = toLogical(t.clientX, t.clientY);
+          v.panX = v.panStartX + (mx - v.dragStartX);
+          v.panY = v.panStartY + (my - v.dragStartY);
+          clampPan();
+          onViewChange(v);
+        }, { passive: false });
+
+        el.addEventListener("touchend", () => {
+          v.dragging = false;
+        });
+
+        updateUI();
+        return { getView: () => v, setZoom, reset, updateUI };
+      }
+
+      function hitTestCanvasTargets(targets, wx, wy, e) {
+        let best = null;
+        let bestDist = Infinity;
+        for (const t of targets) {
+          const d = Math.hypot(wx - t.x, wy - t.y);
+          if (d <= t.r && d < bestDist) {
+            best = t;
+            bestDist = d;
+          }
+        }
+        if (best) {
+          showTooltip(e.clientX, e.clientY, best.title, best.lines);
+        } else {
+          dom.tooltip.style.display = "none";
+        }
+      }
+
+      function renderSkyOnly() {
+        if (!state.lastEphemeris) return;
+        const layers = getSkyLayers();
+        if (state.skyMode !== "nadir") {
+          skyPZ.updateUI();
+          renderSkyDome(canvas, hitTargets, state.lastEphemeris, layers, state.isNight, skyPZ.getView(), "zenith");
+        }
+        if (state.skyMode !== "zenith") {
+          skyNadirPZ.updateUI();
+          renderSkyDome(nadirCanvas, nadirHitTargets, state.lastEphemeris, layers, state.isNight, skyNadirPZ.getView(), "nadir");
+        }
+      }
+
+      function setSkyMode(mode) {
+        state.skyMode = mode;
+        dom.btnSkyBoth.classList.toggle("active", mode === "both");
+        dom.btnSkyZenith.classList.toggle("active", mode === "zenith");
+        dom.btnSkyNadir.classList.toggle("active", mode === "nadir");
+        dom.skyZenithPane.style.display = mode === "nadir" ? "none" : "flex";
+        dom.skyNadirPane.style.display = mode === "zenith" ? "none" : "flex";
+        dom.skyDualsGrid.classList.toggle("single-pane", mode !== "both");
+        const activeZ = mode === "nadir" ? skyNadirPZ.getView().zoom : skyPZ.getView().zoom;
+        dom.skyZoomLabel.textContent = `${activeZ.toFixed(1)}×`;
+        renderSkyOnly();
+      }
+
+      dom.btnSkyBoth.addEventListener("click", () => setSkyMode("both"));
+      dom.btnSkyZenith.addEventListener("click", () => setSkyMode("zenith"));
+      dom.btnSkyNadir.addEventListener("click", () => setSkyMode("nadir"));
+
+      dom.btnSkyZoomIn.addEventListener("click", () => {
+        if (state.skyMode !== "nadir") skyPZ.setZoom(skyPZ.getView().zoom * 1.35);
+        if (state.skyMode !== "zenith") skyNadirPZ.setZoom(skyNadirPZ.getView().zoom * 1.35);
+      });
+      dom.btnSkyZoomOut.addEventListener("click", () => {
+        if (state.skyMode !== "nadir") skyPZ.setZoom(skyPZ.getView().zoom / 1.35);
+        if (state.skyMode !== "zenith") skyNadirPZ.setZoom(skyNadirPZ.getView().zoom / 1.35);
+      });
+      dom.btnSkyResetView.addEventListener("click", () => {
+        skyPZ.reset();
+        skyNadirPZ.reset();
+      });
+
+      function applyChakraTransform() {
+        const g = document.getElementById("chakraZoomGroup");
+        if (!g) return;
+        const v = chakraPZ.getView();
+        g.setAttribute(
+          "transform",
+          `translate(${(400 + v.panX).toFixed(2)} ${(400 + v.panY).toFixed(2)}) scale(${v.zoom.toFixed(4)}) translate(-400 -400)`
+        );
+      }
+
+      function renderHelioOnly() {
+        if (!state.lastEphemeris) return;
+        helioPZ.updateUI();
+        renderHelioCanvas(
+          state.lastEphemeris,
+          {
+            showLines: dom.chkHelioLines.checked,
+            showAngles: dom.chkHelioAngles.checked,
+            showZodiac: dom.chkHelioZodiac.checked
+          },
+          state.isNight,
+          helioPZ.getView()
+        );
+      }
+
+      const skyPZ = createPanZoom({
+        el: canvas,
+        logicalSize: 560,
+        maxPanRadius: R,
+        btnIn: null,
+        btnOut: null,
+        btnReset: null,
+        labelEl: dom.skyZoomLabel,
+        defaultCursor: "crosshair",
+        onViewChange: renderSkyOnly,
+        onHover: (wx, wy, e) => hitTestCanvasTargets(hitTargets, wx, wy, e)
+      });
+
+      const skyNadirPZ = createPanZoom({
+        el: nadirCanvas,
+        logicalSize: 560,
+        maxPanRadius: R,
+        btnIn: null,
+        btnOut: null,
+        btnReset: null,
+        labelEl: dom.skyZoomLabel,
+        defaultCursor: "crosshair",
+        onViewChange: renderSkyOnly,
+        onHover: (wx, wy, e) => hitTestCanvasTargets(nadirHitTargets, wx, wy, e)
+      });
+
+      const chakraPZ = createPanZoom({
+        el: dom.chakraDialWrap,
+        logicalSize: 800,
+        maxPanRadius: 360,
+        btnIn: dom.btnChakraZoomIn,
+        btnOut: dom.btnChakraZoomOut,
+        btnReset: dom.btnChakraResetView,
+        labelEl: dom.chakraZoomLabel,
+        defaultCursor: "default",
+        onViewChange: applyChakraTransform,
+        onHover: (_wx, _wy, e) => {
+          const el = e.target.closest(".dial-tip");
+          if (!el) {
+            dom.tooltip.style.display = "none";
+            return;
+          }
+          const title = el.getAttribute("data-title") || "";
+          const lines = (el.getAttribute("data-lines") || "").split("|").filter(Boolean);
+          showTooltip(e.clientX, e.clientY, title, lines);
+        }
+      });
+
+      const helioPZ = createPanZoom({
+        el: dom.helioCanvas,
+        logicalSize: 560,
+        maxPanRadius: 252,
+        btnIn: dom.btnHelioZoomIn,
+        btnOut: dom.btnHelioZoomOut,
+        btnReset: dom.btnHelioResetView,
+        labelEl: dom.helioZoomLabel,
+        defaultCursor: "crosshair",
+        onViewChange: renderHelioOnly,
+        onHover: (wx, wy, e) => hitTestCanvasTargets(helioHitTargets, wx, wy, e)
+      });
+
+      // Boot
+      syncInputsFromState();
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
